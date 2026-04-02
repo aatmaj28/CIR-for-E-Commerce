@@ -1,0 +1,58 @@
+# =============================================================================
+# Approach 1: CLIP Embedding Fusion Baseline
+# =============================================================================
+# This approach encodes the reference image and modification text separately
+# using CLIP/SigLIP, then fuses the embeddings with various strategies to
+# create a composed query for nearest-neighbor retrieval.
+# =============================================================================
+
+# --- Vision-Language Encoder Models ---
+# Primary CLIP model for image and text encoding
+clip_model:
+  name: "ViT-H-14"                         # OpenCLIP architecture identifier
+  pretrained: "laion2b_s32b_b79k"           # Pretrained checkpoint (LAION-2B, 32B samples seen)
+
+# Secondary SigLIP model (sigmoid-loss variant of CLIP with better performance)
+siglip_model:
+  name: "ViT-SO400M-14-SigLIP-384"         # SigLIP with SoViT-400M architecture, 384px input
+
+# --- Fusion Strategies ---
+# Methods for combining image and text embeddings into a single query vector
+# weighted_avg:          alpha * img_emb + (1 - alpha) * txt_emb
+# arithmetic:            img_emb + txt_emb  (simple addition)
+# element_wise_product:  img_emb * txt_emb  (Hadamard product)
+# concat_pca:            PCA(concat(img_emb, txt_emb)) to reduce back to original dim
+fusion_strategies:
+  - weighted_avg
+  - arithmetic
+  - element_wise_product
+  - concat_pca
+
+# --- Alpha Range for Weighted Average ---
+# Controls the balance between image and text embeddings in weighted_avg fusion
+# Higher alpha = more weight on image; lower alpha = more weight on text
+alpha_range: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+
+# --- FAISS Index Configuration ---
+# IndexFlatIP = brute-force inner product search (equivalent to cosine similarity
+# when embeddings are L2-normalized)
+faiss_index_type: "IndexFlatIP"
+
+# --- Retrieval Settings ---
+# Number of top candidates to retrieve; evaluated at both cutoffs
+top_k: [10, 50]
+
+# --- Dataset Configuration ---
+dataset:
+  name: "fashion_iq"                        # FashionIQ benchmark dataset
+  categories:                               # FashionIQ product categories to evaluate
+    - dress
+    - shirt
+    - toptee
+  split: "val"                              # Evaluation split (val or test)
+
+# --- Runtime Settings ---
+batch_size: 64                              # Batch size for encoding images/text
+num_workers: 4                              # DataLoader workers for image loading
+seed: 42                                    # Random seed for reproducibility
+device: "cuda"                              # Device for model inference (cuda or cpu)

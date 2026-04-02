@@ -1,0 +1,58 @@
+# =============================================================================
+# Composed Image Retrieval - Project Dependencies
+# =============================================================================
+# Install: pip install -r requirements.txt
+# Recommended: use a conda environment with Python 3.10+
+# =============================================================================
+
+# --- Core Deep Learning ---
+torch
+torchvision
+
+# --- CLIP / Vision-Language Encoders ---
+open_clip_torch                # OpenCLIP (ViT-H-14, SigLIP, etc.)
+transformers                   # HuggingFace transformers (Qwen2.5-VL, InternVL, etc.)
+
+# --- Vector Search ---
+faiss-cpu                      # CPU-based FAISS for similarity search
+# faiss-gpu                    # Uncomment for GPU-accelerated FAISS (requires CUDA toolkit)
+
+# --- Image Processing ---
+Pillow
+
+# --- Numerical / Data ---
+numpy
+pandas
+scipy
+
+# --- Visualization ---
+matplotlib
+seaborn
+plotly
+
+# --- Demo / UI ---
+gradio
+
+# --- Experiment Tracking ---
+wandb
+
+# --- Configuration ---
+pyyaml
+
+# --- Utilities ---
+tqdm
+requests
+
+# --- LLM / VLM API Clients ---
+openai                         # GPT-4o API for reranking & captioning
+anthropic                      # Claude API
+
+# --- HuggingFace Ecosystem ---
+datasets                       # HuggingFace datasets library
+accelerate                     # HuggingFace Accelerate for distributed inference
+
+# --- Machine Learning Utilities ---
+scikit-learn                   # PCA, clustering, metrics
+
+# --- Quantization (4-bit inference for 8GB VRAM GPUs) ---
+bitsandbytes                   # 4-bit / 8-bit quantization for HuggingFace models

@@ -1,0 +1,82 @@
+# =============================================================================
+# Approach 3: Textual Inversion Pipeline
+# =============================================================================
+# This approach converts the composed image retrieval problem into a pure
+# text-based retrieval problem. A VLM first captions the reference image in
+# detail, then an LLM merges that caption with the modification text to
+# produce a single target description. This description is encoded with
+# CLIP/SigLIP and used for text-to-image retrieval.
+# =============================================================================
+
+# --- Stage 1: Image Captioning ---
+# A VLM generates a detailed textual description of the reference image
+captioner:
+
+  # Qwen2.5-VL: Open-source multimodal model for image captioning
+  qwen2_5_vl:
+    model: "Qwen/Qwen2.5-VL-3B-Instruct"         # 3B model fits in 8GB VRAM with 4-bit quantization
+    api_based: false                                # Runs locally on GPU
+    max_new_tokens: 256                             # Max tokens for generated caption
+    dtype: "float16"                                # Model precision (float16 for RTX 4060)
+    quantization: "4bit"                            # 4-bit quantization (~2GB VRAM)
+
+  # GPT-4o: Proprietary multimodal model for high-quality captions
+  gpt4o:
+    model: "gpt-4o"                                 # OpenAI model identifier
+    api_based: true                                 # Uses OpenAI API (requires OPENAI_API_KEY)
+    max_new_tokens: 256                             # Max tokens for generated caption
+
+# --- Stage 2: Caption + Modification Merging ---
+# An LLM takes the generated caption and the user's modification text,
+# then produces a coherent target description that reflects the desired changes
+modifier:
+
+  # Qwen2.5-Instruct: Open-source text-only LLM for text merging
+  qwen2_5_instruct:
+    model: "Qwen/Qwen2.5-3B-Instruct"             # 3B model fits in 8GB VRAM with 4-bit quantization
+    api_based: false                                # Runs locally on GPU
+    max_new_tokens: 256                             # Max tokens for merged description
+    dtype: "float16"                                # Model precision (float16 for RTX 4060)
+    quantization: "4bit"                            # 4-bit quantization (~2GB VRAM)
+
+  # GPT-4o: Proprietary LLM for high-quality text merging
+  gpt4o:
+    model: "gpt-4o"                                 # OpenAI model identifier
+    api_based: true                                 # Uses OpenAI API (requires OPENAI_API_KEY)
+    max_new_tokens: 256                             # Max tokens for merged description
+
+# --- Caption Detail Level ---
+# brief:    Short caption focusing on key attributes (color, type, pattern)
+# detailed: Comprehensive caption covering shape, material, style, fit, etc.
+caption_detail: "detailed"
+
+# --- Stage 3: Text-to-Image Retrieval ---
+# The merged target description is encoded using CLIP/SigLIP and used to
+# search the candidate image index via nearest-neighbor retrieval
+retrieval_model:
+  clip_model:
+    name: "ViT-H-14"                               # Same CLIP model as Approach 1
+    pretrained: "laion2b_s32b_b79k"                 # Same pretrained checkpoint
+  siglip_model:
+    name: "ViT-SO400M-14-SigLIP-384"               # Same SigLIP model as Approach 1
+
+# --- FAISS Index Configuration ---
+faiss_index_type: "IndexFlatIP"                     # Inner product search (cosine sim with L2-norm)
+
+# --- Retrieval Settings ---
+top_k: [10, 50]                                     # Evaluate at these top-K cutoffs
+
+# --- Dataset Configuration ---
+dataset:
+  name: "fashion_iq"                                # FashionIQ benchmark dataset
+  categories:
+    - dress
+    - shirt
+    - toptee
+  split: "val"                                      # Evaluation split
+
+# --- Runtime Settings ---
+batch_size: 32                                      # Batch size for captioning / encoding
+seed: 42                                            # Random seed for reproducibility
+device: "cuda"                                      # Device for model inference
+num_workers: 4                                      # DataLoader workers

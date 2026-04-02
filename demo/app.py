@@ -1,0 +1,842 @@
+"""
+Multimodal Composed Image Retrieval -- Gradio Demo
+===================================================
+
+Interactive side-by-side comparison of three CIR approaches:
+
+    1. Embedding Fusion (CLIP/SigLIP weighted average)
+    2. VLM Reranking   (Qwen2.5-VL or GPT-4o reranks initial candidates)
+    3. Textual Inversion (caption -> modify -> text-to-image retrieval)
+
+Launch
+------
+    python demo/app.py            # full mode -- loads all approaches
+    python demo/app.py --light    # light mode -- Approach 1 only (low VRAM)
+
+The UI lets users upload a reference product image, type a modification
+query, and compare top-6 retrieved results from each approach.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import time
+from pathlib import Path
+from typing import Any, Optional
+
+import gradio as gr
+import numpy as np
+import pandas as pd
+import PIL.Image
+import torch
+import yaml
+
+# ---------------------------------------------------------------------------
+# Path setup -- allow imports from the project root ``src/`` package.
+# ---------------------------------------------------------------------------
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from src.models.clip_encoder import CLIPEncoder  # noqa: E402
+from src.retrieval.faiss_index import FaissIndex  # noqa: E402
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+    datefmt="%H:%M:%S",
+)
+logger = logging.getLogger("demo")
+
+# ---------------------------------------------------------------------------
+# Project paths
+# ---------------------------------------------------------------------------
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+CONFIG_DIR = PROJECT_ROOT / "configs"
+DATA_DIR = PROJECT_ROOT / "data" / "fashion_iq"
+IMAGE_DIR = DATA_DIR / "images"
+INDEX_DIR = PROJECT_ROOT / "results" / "index"
+
+# ---------------------------------------------------------------------------
+# Placeholder example images (replace paths with real Fashion-IQ images)
+# ---------------------------------------------------------------------------
+EXAMPLE_IMAGES: list[str] = [
+    str(IMAGE_DIR / "B000A2AQQ2.jpg"),
+    str(IMAGE_DIR / "B0006TKVL2.jpg"),
+    str(IMAGE_DIR / "B000AL7LJA.jpg"),
+    str(IMAGE_DIR / "B000AYIARE.jpg"),
+    str(IMAGE_DIR / "B000B5RH8G.jpg"),
+    str(IMAGE_DIR / "B000BCVAPA.jpg"),
+    str(IMAGE_DIR / "B000BGFKQM.jpg"),
+    str(IMAGE_DIR / "B000BJPQ0A.jpg"),
+]
+
+EXAMPLE_QUERIES: list[str] = [
+    "make it red",
+    "shorter sleeves",
+    "add a floral pattern",
+    "more formal style",
+    "change to a v-neck",
+    "make it longer",
+    "solid color without graphics",
+    "lighter and more casual",
+]
+
+# ---------------------------------------------------------------------------
+# Global model handles -- populated by ``load_models()``
+# ---------------------------------------------------------------------------
+clip_encoder: Optional[CLIPEncoder] = None
+faiss_index: Optional[FaissIndex] = None
+vlm_reranker: Optional[Any] = None       # BaseReranker subclass
+textual_inv_captioner: Optional[Any] = None
+textual_inv_modifier: Optional[Any] = None
+
+LIGHT_MODE: bool = False  # set by CLI
+
+# ---------------------------------------------------------------------------
+# Configuration loading
+# ---------------------------------------------------------------------------
+
+def _load_yaml(path: Path) -> dict:
+    """Load a YAML config file and return a dict."""
+    with open(path, "r", encoding="utf-8") as fh:
+        return yaml.safe_load(fh)
+
+
+# ---------------------------------------------------------------------------
+# Model / index loading
+# ---------------------------------------------------------------------------
+
+def _choose_device() -> str:
+    """Return 'cuda' when a GPU is available, otherwise 'cpu'."""
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def load_models() -> None:
+    """Initialise all models and the FAISS retrieval index.
+
+    In ``--light`` mode only Approach 1 (CLIP fusion) is loaded.
+    Failures in optional components (VLM reranker, captioner) are caught
+    so the demo can still run with the remaining approaches.
+    """
+    global clip_encoder, faiss_index
+    global vlm_reranker, textual_inv_captioner, textual_inv_modifier
+
+    device = _choose_device()
+    logger.info("Selected device: %s", device)
+
+    # ---- Approach 1: CLIP encoder ----------------------------------------
+    cfg1 = _load_yaml(CONFIG_DIR / "approach1_fusion.yaml")
+    clip_model_name = cfg1["clip_model"]["name"]
+    clip_pretrained = cfg1["clip_model"]["pretrained"]
+
+    logger.info("Loading CLIP encoder (%s) ...", clip_model_name)
+    try:
+        clip_encoder = CLIPEncoder(
+            model_name=clip_model_name,
+            pretrained=clip_pretrained,
+            device=device,
+        )
+        logger.info("CLIP encoder ready.")
+    except Exception:
+        logger.exception("Failed to load CLIP encoder -- Approach 1 will be unavailable.")
+        clip_encoder = None
+
+    # ---- FAISS index -----------------------------------------------------
+    index_base_path = str(INDEX_DIR / "fashion_iq_clip")
+    try:
+        faiss_index = FaissIndex.load(index_base_path)
+        logger.info("FAISS index loaded (%d items).", len(faiss_index))
+    except FileNotFoundError:
+        logger.warning(
+            "FAISS index not found at %s. Retrieval will return empty results. "
+            "Run the indexing script first.",
+            index_base_path,
+        )
+        faiss_index = None
+    except Exception:
+        logger.exception("Error loading FAISS index.")
+        faiss_index = None
+
+    if LIGHT_MODE:
+        logger.info("Light mode -- skipping Approach 2 & 3 model loading.")
+        return
+
+    # ---- Approach 2: VLM reranker ----------------------------------------
+    cfg2 = _load_yaml(CONFIG_DIR / "approach2_rerank.yaml")
+    try:
+        qwen_cfg = cfg2["rerankers"]["qwen2_5_vl"]
+        from src.models.vlm_reranker import QwenVLReranker  # noqa: E402
+
+        logger.info("Loading VLM reranker (%s) ...", qwen_cfg["model_name"])
+        vlm_reranker = QwenVLReranker(
+            model_name=qwen_cfg["model_name"],
+            device=device,
+            dtype=qwen_cfg.get("dtype", "float16"),
+            max_new_tokens=qwen_cfg.get("max_new_tokens", 64),
+            batch_size=qwen_cfg.get("batch_size", 4),
+            quantization=qwen_cfg.get("quantization"),
+        )
+        logger.info("VLM reranker ready.")
+    except Exception:
+        logger.exception(
+            "Failed to load VLM reranker -- Approach 2 will be unavailable."
+        )
+        vlm_reranker = None
+
+    # ---- Approach 3: Captioner + modifier --------------------------------
+    cfg3 = _load_yaml(CONFIG_DIR / "approach3_textinv.yaml")
+    try:
+        from transformers import AutoModelForCausalLM, AutoProcessor, AutoTokenizer
+
+        # Captioner (Qwen2.5-VL)
+        cap_cfg = cfg3["captioner"]["qwen2_5_vl"]
+        logger.info("Loading captioner (%s) ...", cap_cfg["model"])
+
+        from transformers import Qwen2VLForConditionalGeneration, BitsAndBytesConfig
+
+        cap_dtype = getattr(torch, cap_cfg.get("dtype", "float16"), torch.float16)
+        cap_load_kwargs = {
+            "torch_dtype": cap_dtype,
+            "device_map": device,
+        }
+        if cap_cfg.get("quantization") == "4bit":
+            cap_load_kwargs["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_compute_dtype=cap_dtype,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+            )
+            cap_load_kwargs["device_map"] = "auto"
+            logger.info("Captioner using 4-bit quantization")
+
+        textual_inv_captioner = {
+            "model": Qwen2VLForConditionalGeneration.from_pretrained(
+                cap_cfg["model"], **cap_load_kwargs,
+            ),
+            "processor": AutoProcessor.from_pretrained(cap_cfg["model"]),
+            "max_new_tokens": cap_cfg.get("max_new_tokens", 256),
+        }
+        textual_inv_captioner["model"].eval()
+        logger.info("Captioner ready.")
+
+        # Modifier (Qwen2.5-Instruct text LLM)
+        mod_cfg = cfg3["modifier"]["qwen2_5_instruct"]
+        logger.info("Loading modifier LLM (%s) ...", mod_cfg["model"])
+        mod_dtype = getattr(torch, mod_cfg.get("dtype", "float16"), torch.float16)
+        mod_load_kwargs = {
+            "torch_dtype": mod_dtype,
+            "device_map": device,
+        }
+        if mod_cfg.get("quantization") == "4bit":
+            mod_load_kwargs["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_compute_dtype=mod_dtype,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+            )
+            mod_load_kwargs["device_map"] = "auto"
+            logger.info("Modifier using 4-bit quantization")
+
+        textual_inv_modifier = {
+            "model": AutoModelForCausalLM.from_pretrained(
+                mod_cfg["model"], **mod_load_kwargs,
+            ),
+            "tokenizer": AutoTokenizer.from_pretrained(mod_cfg["model"]),
+            "max_new_tokens": mod_cfg.get("max_new_tokens", 256),
+        }
+        textual_inv_modifier["model"].eval()
+        logger.info("Modifier LLM ready.")
+
+    except Exception:
+        logger.exception(
+            "Failed to load captioner/modifier -- Approach 3 will be unavailable."
+        )
+        textual_inv_captioner = None
+        textual_inv_modifier = None
+
+
+# ---------------------------------------------------------------------------
+# Retrieval helpers
+# ---------------------------------------------------------------------------
+
+def _image_id_to_path(image_id: str) -> str:
+    """Map an image ID to its filesystem path."""
+    return str(IMAGE_DIR / f"{image_id}.jpg")
+
+
+def _load_result_image(image_id: str) -> Optional[PIL.Image.Image]:
+    """Load a result image by ID; return None on failure."""
+    path = _image_id_to_path(image_id)
+    try:
+        return PIL.Image.open(path).convert("RGB")
+    except Exception:
+        logger.warning("Could not load result image: %s", path)
+        return None
+
+
+def _results_to_gallery(
+    results: list[tuple[str, float]],
+) -> list[tuple[PIL.Image.Image, str]]:
+    """Convert (image_id, score) pairs to (PIL image, caption) for Gradio Gallery."""
+    gallery_items: list[tuple[PIL.Image.Image, str]] = []
+    for image_id, score in results:
+        img = _load_result_image(image_id)
+        if img is not None:
+            gallery_items.append((img, f"{image_id}\nscore: {score:.4f}"))
+    return gallery_items
+
+
+def _placeholder_gallery(message: str) -> list[tuple[PIL.Image.Image, str]]:
+    """Return a single-item gallery with a placeholder message image."""
+    placeholder = PIL.Image.new("RGB", (224, 224), color=(60, 60, 60))
+    return [(placeholder, message)]
+
+
+# ---------------------------------------------------------------------------
+# Approach 1: Embedding Fusion
+# ---------------------------------------------------------------------------
+
+def run_approach1(
+    ref_image: PIL.Image.Image,
+    mod_text: str,
+    alpha: float = 0.5,
+    top_k: int = 6,
+) -> list[tuple[str, float]]:
+    """Fuse CLIP image + text embeddings and search FAISS."""
+    if clip_encoder is None or faiss_index is None:
+        return []
+
+    img_emb = clip_encoder.encode_image_from_pil([ref_image])  # (1, D)
+    txt_emb = clip_encoder.encode_text([mod_text])              # (1, D)
+
+    # Weighted average fusion
+    fused = alpha * img_emb + (1.0 - alpha) * txt_emb
+    fused = torch.nn.functional.normalize(fused, dim=-1)
+
+    query_np = fused.cpu().numpy().astype(np.float32)
+    results = faiss_index.search(query_np.squeeze(0), top_k=top_k)
+    return results
+
+
+# ---------------------------------------------------------------------------
+# Approach 2: VLM Reranking
+# ---------------------------------------------------------------------------
+
+def run_approach2(
+    ref_image: PIL.Image.Image,
+    mod_text: str,
+    initial_top_k: int = 50,
+    final_top_k: int = 6,
+) -> list[tuple[str, float]]:
+    """Retrieve candidates via Approach 1, then rerank with the VLM."""
+    if vlm_reranker is None:
+        return []
+
+    # Initial retrieval
+    initial_results = run_approach1(ref_image, mod_text, top_k=initial_top_k)
+    if not initial_results:
+        return []
+
+    # Load candidate images
+    candidate_ids = [r[0] for r in initial_results]
+    candidate_images: list[PIL.Image.Image] = []
+    valid_ids: list[str] = []
+    for cid in candidate_ids:
+        img = _load_result_image(cid)
+        if img is not None:
+            candidate_images.append(img)
+            valid_ids.append(cid)
+
+    if not candidate_images:
+        return []
+
+    # Score with VLM
+    scores = vlm_reranker.score_batch(ref_image, mod_text, candidate_images)
+
+    # Sort by VLM score (descending)
+    scored = list(zip(valid_ids, scores))
+    scored.sort(key=lambda x: x[1], reverse=True)
+    return scored[:final_top_k]
+
+
+# ---------------------------------------------------------------------------
+# Approach 3: Textual Inversion
+# ---------------------------------------------------------------------------
+
+CAPTION_PROMPT = (
+    "Describe this clothing product image in detail. Include the type of "
+    "garment, color, pattern, style, material, neckline, sleeve length, "
+    "and any other notable attributes. Be specific and concise."
+)
+
+MERGE_PROMPT_TEMPLATE = (
+    "You are given a detailed description of a clothing product and a "
+    "modification request. Produce a single coherent description of the "
+    "target product that incorporates the requested changes.\n\n"
+    "Original description: {caption}\n\n"
+    "Modification: {mod_text}\n\n"
+    "Target product description:"
+)
+
+
+def _generate_caption(ref_image: PIL.Image.Image) -> str:
+    """Use the captioner VLM to describe the reference image."""
+    if textual_inv_captioner is None:
+        return ""
+
+    model = textual_inv_captioner["model"]
+    processor = textual_inv_captioner["processor"]
+    max_tokens = textual_inv_captioner["max_new_tokens"]
+
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "image", "image": ref_image},
+                {"type": "text", "text": CAPTION_PROMPT},
+            ],
+        }
+    ]
+
+    text_prompt = processor.apply_chat_template(
+        messages, tokenize=False, add_generation_prompt=True
+    )
+    inputs = processor(
+        text=[text_prompt], images=[ref_image], padding=True, return_tensors="pt"
+    ).to(model.device)
+
+    with torch.no_grad():
+        output_ids = model.generate(**inputs, max_new_tokens=max_tokens)
+
+    generated = output_ids[:, inputs["input_ids"].shape[1]:]
+    caption = processor.batch_decode(generated, skip_special_tokens=True)[0]
+    return caption.strip()
+
+
+def _merge_caption(caption: str, mod_text: str) -> str:
+    """Use the modifier LLM to merge the caption with the modification."""
+    if textual_inv_modifier is None:
+        return ""
+
+    model = textual_inv_modifier["model"]
+    tokenizer = textual_inv_modifier["tokenizer"]
+    max_tokens = textual_inv_modifier["max_new_tokens"]
+
+    prompt = MERGE_PROMPT_TEMPLATE.format(caption=caption, mod_text=mod_text)
+    messages = [{"role": "user", "content": prompt}]
+    text = tokenizer.apply_chat_template(
+        messages, tokenize=False, add_generation_prompt=True
+    )
+    inputs = tokenizer(text, return_tensors="pt").to(model.device)
+
+    with torch.no_grad():
+        output_ids = model.generate(**inputs, max_new_tokens=max_tokens)
+
+    generated = output_ids[:, inputs["input_ids"].shape[1]:]
+    merged = tokenizer.batch_decode(generated, skip_special_tokens=True)[0]
+    return merged.strip()
+
+
+def run_approach3(
+    ref_image: PIL.Image.Image,
+    mod_text: str,
+    top_k: int = 6,
+) -> tuple[list[tuple[str, float]], str, str]:
+    """Caption the image, merge with modification, then do text-only retrieval.
+
+    Returns
+    -------
+    results : list of (image_id, score)
+    caption : str -- generated caption of the reference image
+    modified_caption : str -- merged caption incorporating the modification
+    """
+    if (
+        clip_encoder is None
+        or faiss_index is None
+        or textual_inv_captioner is None
+        or textual_inv_modifier is None
+    ):
+        return [], "", ""
+
+    # Stage 1: caption
+    caption = _generate_caption(ref_image)
+    logger.info("Generated caption: %s", caption[:120])
+
+    # Stage 2: merge
+    modified_caption = _merge_caption(caption, mod_text)
+    logger.info("Modified caption: %s", modified_caption[:120])
+
+    # Stage 3: text-only retrieval
+    txt_emb = clip_encoder.encode_text([modified_caption])
+    txt_emb = torch.nn.functional.normalize(txt_emb, dim=-1)
+    query_np = txt_emb.cpu().numpy().astype(np.float32)
+    results = faiss_index.search(query_np.squeeze(0), top_k=top_k)
+    return results, caption, modified_caption
+
+
+# ---------------------------------------------------------------------------
+# Main search function (called by Gradio)
+# ---------------------------------------------------------------------------
+
+APPROACH_LABELS = [
+    "Approach 1 -- Embedding Fusion",
+    "Approach 2 -- VLM Reranking",
+    "Approach 3 -- Textual Inversion",
+]
+
+
+def search_fn(
+    image: Optional[PIL.Image.Image],
+    modification_text: str,
+    selected_approaches: list[str],
+):
+    """Run the selected approaches and return results for the UI.
+
+    Returns a tuple of:
+        gallery_1, gallery_2, gallery_3,
+        caption_text, modified_caption_text,
+        metrics_dataframe
+    """
+    # Defaults (empty / placeholder)
+    gallery_1 = _placeholder_gallery("Not selected")
+    gallery_2 = _placeholder_gallery("Not selected")
+    gallery_3 = _placeholder_gallery("Not selected")
+    caption_text = ""
+    modified_caption_text = ""
+    metrics_rows: list[dict[str, Any]] = []
+
+    if image is None:
+        msg = "Please upload a reference image."
+        return (
+            _placeholder_gallery(msg),
+            _placeholder_gallery(msg),
+            _placeholder_gallery(msg),
+            "",
+            "",
+            pd.DataFrame(),
+        )
+
+    if not modification_text.strip():
+        msg = "Please enter a modification query."
+        return (
+            _placeholder_gallery(msg),
+            _placeholder_gallery(msg),
+            _placeholder_gallery(msg),
+            "",
+            "",
+            pd.DataFrame(),
+        )
+
+    ref_image = image.convert("RGB") if isinstance(image, PIL.Image.Image) else image
+
+    # ---- Approach 1 ------------------------------------------------------
+    if APPROACH_LABELS[0] in selected_approaches:
+        if clip_encoder is None or faiss_index is None:
+            gallery_1 = _placeholder_gallery("Approach not available (CLIP or index not loaded)")
+            metrics_rows.append({"Approach": "1 - Embedding Fusion", "Latency (s)": "N/A"})
+        else:
+            t0 = time.perf_counter()
+            results_1 = run_approach1(ref_image, modification_text)
+            elapsed_1 = time.perf_counter() - t0
+            if results_1:
+                gallery_1 = _results_to_gallery(results_1)
+            else:
+                gallery_1 = _placeholder_gallery("No results (index may be empty)")
+            metrics_rows.append({"Approach": "1 - Embedding Fusion", "Latency (s)": f"{elapsed_1:.3f}"})
+
+    # ---- Approach 2 ------------------------------------------------------
+    if APPROACH_LABELS[1] in selected_approaches:
+        if vlm_reranker is None:
+            gallery_2 = _placeholder_gallery("Approach not available (VLM reranker not loaded)")
+            metrics_rows.append({"Approach": "2 - VLM Reranking", "Latency (s)": "N/A"})
+        else:
+            t0 = time.perf_counter()
+            results_2 = run_approach2(ref_image, modification_text)
+            elapsed_2 = time.perf_counter() - t0
+            if results_2:
+                gallery_2 = _results_to_gallery(results_2)
+            else:
+                gallery_2 = _placeholder_gallery("No results")
+            metrics_rows.append({"Approach": "2 - VLM Reranking", "Latency (s)": f"{elapsed_2:.3f}"})
+
+    # ---- Approach 3 ------------------------------------------------------
+    if APPROACH_LABELS[2] in selected_approaches:
+        if textual_inv_captioner is None or textual_inv_modifier is None:
+            gallery_3 = _placeholder_gallery("Approach not available (captioner/modifier not loaded)")
+            metrics_rows.append({"Approach": "3 - Textual Inversion", "Latency (s)": "N/A"})
+        else:
+            t0 = time.perf_counter()
+            results_3, caption_text, modified_caption_text = run_approach3(
+                ref_image, modification_text
+            )
+            elapsed_3 = time.perf_counter() - t0
+            if results_3:
+                gallery_3 = _results_to_gallery(results_3)
+            else:
+                gallery_3 = _placeholder_gallery("No results")
+            metrics_rows.append({"Approach": "3 - Textual Inversion", "Latency (s)": f"{elapsed_3:.3f}"})
+
+    metrics_df = pd.DataFrame(metrics_rows) if metrics_rows else pd.DataFrame()
+
+    return gallery_1, gallery_2, gallery_3, caption_text, modified_caption_text, metrics_df
+
+
+# ---------------------------------------------------------------------------
+# Gradio UI
+# ---------------------------------------------------------------------------
+
+def build_demo() -> gr.Blocks:
+    """Construct and return the Gradio Blocks application."""
+
+    theme = gr.themes.Base(
+        primary_hue=gr.themes.colors.blue,
+        neutral_hue=gr.themes.colors.gray,
+        font=gr.themes.GoogleFont("Inter"),
+    ).set(
+        body_background_fill="#1a1a2e",
+        body_background_fill_dark="#1a1a2e",
+        block_background_fill="#16213e",
+        block_background_fill_dark="#16213e",
+        block_label_text_color="#e0e0e0",
+        block_label_text_color_dark="#e0e0e0",
+        body_text_color="#e0e0e0",
+        body_text_color_dark="#e0e0e0",
+        button_primary_background_fill="#0f3460",
+        button_primary_background_fill_dark="#0f3460",
+        button_primary_text_color="#ffffff",
+        button_primary_text_color_dark="#ffffff",
+        input_background_fill="#0f3460",
+        input_background_fill_dark="#0f3460",
+    )
+
+    with gr.Blocks(
+        theme=theme,
+        title="Multimodal Composed Image Retrieval Demo",
+        css="""
+            .main-title { text-align: center; color: #e0e0e0; margin-bottom: 4px; }
+            .main-desc  { text-align: center; color: #a0a0c0; margin-bottom: 16px; font-size: 0.95em; }
+            .caption-box textarea { font-size: 0.85em; }
+        """,
+    ) as demo:
+        # ---- Header ------------------------------------------------------
+        gr.Markdown(
+            "# Multimodal Composed Image Retrieval Demo",
+            elem_classes=["main-title"],
+        )
+        gr.Markdown(
+            "Upload a reference product image and describe how you'd like "
+            "to modify it. Compare three different retrieval approaches "
+            "side by side.",
+            elem_classes=["main-desc"],
+        )
+
+        # ---- Input Panel -------------------------------------------------
+        with gr.Row():
+            with gr.Column(scale=1):
+                ref_image = gr.Image(
+                    label="Reference Product Image",
+                    type="pil",
+                    height=280,
+                )
+                mod_text = gr.Textbox(
+                    label="Modification Query",
+                    placeholder='e.g. "make it red", "shorter sleeves", "add floral pattern"',
+                    lines=2,
+                )
+                approaches_cbg = gr.CheckboxGroup(
+                    choices=APPROACH_LABELS,
+                    value=APPROACH_LABELS,  # all selected by default
+                    label="Approaches to Run",
+                )
+                search_btn = gr.Button("Search", variant="primary", size="lg")
+
+            with gr.Column(scale=1):
+                gr.Markdown("### Example Reference Images")
+                gr.Markdown(
+                    "_Click an image to load it as the reference "
+                    "(requires Fashion-IQ images in `data/fashion_iq/images/`)._"
+                )
+                # Filter to only existing example images
+                existing_examples = [p for p in EXAMPLE_IMAGES if Path(p).exists()]
+                if existing_examples:
+                    example_gallery = gr.Gallery(
+                        value=existing_examples,
+                        label="Example Images",
+                        columns=4,
+                        rows=2,
+                        height=280,
+                        object_fit="contain",
+                        allow_preview=False,
+                    )
+                else:
+                    gr.Markdown(
+                        "_No example images found. Download the Fashion-IQ "
+                        "dataset and place images in `data/fashion_iq/images/`._"
+                    )
+                    example_gallery = None
+
+                gr.Markdown("### Example Queries")
+                example_query_btns: list[gr.Button] = []
+                with gr.Row():
+                    for query in EXAMPLE_QUERIES[:4]:
+                        btn = gr.Button(query, size="sm", variant="secondary")
+                        example_query_btns.append(btn)
+                with gr.Row():
+                    for query in EXAMPLE_QUERIES[4:]:
+                        btn = gr.Button(query, size="sm", variant="secondary")
+                        example_query_btns.append(btn)
+
+        gr.Markdown("---")
+
+        # ---- Results Panel (three columns) --------------------------------
+        gr.Markdown("## Retrieval Results")
+
+        with gr.Row(equal_height=True):
+            with gr.Column():
+                gr.Markdown("### Approach 1 -- Embedding Fusion")
+                gallery_1 = gr.Gallery(
+                    label="Top-6 Retrieved (Fusion)",
+                    columns=3,
+                    rows=2,
+                    height=360,
+                    object_fit="contain",
+                )
+
+            with gr.Column():
+                gr.Markdown("### Approach 2 -- VLM Reranking")
+                gallery_2 = gr.Gallery(
+                    label="Top-6 Retrieved (Reranked)",
+                    columns=3,
+                    rows=2,
+                    height=360,
+                    object_fit="contain",
+                )
+
+            with gr.Column():
+                gr.Markdown("### Approach 3 -- Textual Inversion")
+                gallery_3 = gr.Gallery(
+                    label="Top-6 Retrieved (Text Inversion)",
+                    columns=3,
+                    rows=2,
+                    height=360,
+                    object_fit="contain",
+                )
+                caption_box = gr.Textbox(
+                    label="Generated Caption",
+                    interactive=False,
+                    lines=3,
+                    elem_classes=["caption-box"],
+                )
+                modified_caption_box = gr.Textbox(
+                    label="Modified Caption",
+                    interactive=False,
+                    lines=3,
+                    elem_classes=["caption-box"],
+                )
+
+        gr.Markdown("---")
+
+        # ---- Metrics Panel ------------------------------------------------
+        gr.Markdown("## Query Latency")
+        metrics_table = gr.Dataframe(
+            headers=["Approach", "Latency (s)"],
+            label="Timing",
+            interactive=False,
+            row_count=(1, "dynamic"),
+        )
+
+        # ---- Event wiring ------------------------------------------------
+
+        search_btn.click(
+            fn=search_fn,
+            inputs=[ref_image, mod_text, approaches_cbg],
+            outputs=[
+                gallery_1,
+                gallery_2,
+                gallery_3,
+                caption_box,
+                modified_caption_box,
+                metrics_table,
+            ],
+        )
+
+        # Wire example query buttons to populate the text box.
+        for btn, query in zip(example_query_btns, EXAMPLE_QUERIES):
+            btn.click(fn=lambda q=query: q, inputs=[], outputs=[mod_text])
+
+        # Wire example gallery clicks to populate the reference image.
+        if example_gallery is not None:
+
+            def _select_example_image(evt: gr.SelectData):
+                """Load the clicked example image into the reference input."""
+                idx = evt.index
+                if 0 <= idx < len(existing_examples):
+                    try:
+                        return PIL.Image.open(existing_examples[idx]).convert("RGB")
+                    except Exception:
+                        logger.warning("Could not load example image at index %d", idx)
+                return None
+
+            example_gallery.select(
+                fn=_select_example_image,
+                inputs=[],
+                outputs=[ref_image],
+            )
+
+    return demo
+
+
+# ---------------------------------------------------------------------------
+# CLI + entry point
+# ---------------------------------------------------------------------------
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Composed Image Retrieval -- Gradio Demo",
+    )
+    parser.add_argument(
+        "--light",
+        action="store_true",
+        help="Light mode: only load Approach 1 (CLIP fusion). "
+             "Use this on machines without enough VRAM for VLMs.",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=7860,
+        help="Port for the Gradio server (default: 7860).",
+    )
+    parser.add_argument(
+        "--share",
+        action="store_true",
+        default=False,
+        help="Create a publicly shareable Gradio link.",
+    )
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+
+    global LIGHT_MODE
+    LIGHT_MODE = args.light
+    if LIGHT_MODE:
+        logger.info("Running in LIGHT mode (Approach 1 only).")
+
+    logger.info("Loading models and index ...")
+    load_models()
+    logger.info("Model loading complete. Building UI ...")
+
+    demo = build_demo()
+    demo.launch(
+        server_port=args.port,
+        share=args.share,
+    )
+
+
+if __name__ == "__main__":
+    main()

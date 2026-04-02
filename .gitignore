@@ -1,0 +1,70 @@
+# =============================================================================
+# Composed Image Retrieval - .gitignore
+# =============================================================================
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# --- Virtual Environments ---
+venv/
+env/
+.venv/
+.env
+
+# --- IDE / Editor ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Jupyter Notebooks ---
+.ipynb_checkpoints/
+
+# --- Dataset Images (large, download separately) ---
+data/fashion_iq/images/
+
+# --- Results and Outputs ---
+results/
+
+# --- Experiment Tracking ---
+wandb/
+
+# --- Model Weights (large binary files) ---
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.ckpt
+
+# --- FAISS Index Files ---
+*.index
+
+# --- Logs ---
+*.log
+logs/
+
+# --- OS Files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Claude Code ---
+.claude/
+
+# --- Dataset Annotations (downloaded separately) ---
+data/fashion_iq/annotations/
+
+# --- Submission Files (local only) ---
+Submission/

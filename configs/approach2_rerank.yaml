@@ -1,0 +1,69 @@
+# =============================================================================
+# Approach 2: VLM Reranking Pipeline
+# =============================================================================
+# This approach takes the top-K candidates from Approach 1 (embedding fusion)
+# and reranks them using Vision-Language Models that can jointly reason over
+# the reference image, modification text, and each candidate image.
+# =============================================================================
+
+# --- Initial Retrieval (from Approach 1) ---
+# The reranking stage operates on candidates retrieved by the best fusion config
+initial_retrieval:
+  config: "configs/approach1_fusion.yaml"   # Path to Approach 1 config
+  fusion_strategy: "weighted_avg"           # Best fusion strategy (update after tuning)
+  alpha: 0.5                                # Best alpha value (update after tuning)
+
+# Number of candidates retrieved by Approach 1 to pass into the reranker
+initial_top_k: 50
+
+# --- Reranker Models ---
+# Each reranker scores how well a candidate matches the (reference image + modification text)
+rerankers:
+
+  # Qwen2.5-VL: Open-source multimodal model with strong visual understanding
+  qwen2_5_vl:
+    model_name: "Qwen/Qwen2.5-VL-3B-Instruct"   # 3B model fits in 8GB VRAM with 4-bit quantization
+    api_based: false                               # Runs locally on GPU
+    batch_size: 4                                  # Batch size for local inference (reduced for 8GB VRAM)
+    max_new_tokens: 64                             # Max tokens for scoring response
+    dtype: "float16"                               # Model precision (float16 for RTX 4060 compatibility)
+    quantization: "4bit"                           # 4-bit quantization via bitsandbytes (~2GB VRAM)
+
+  # InternVL2.5: Open-source VLM with competitive performance
+  internvl:
+    model_name: "OpenGVLab/InternVL2_5-8B"        # HuggingFace model identifier
+    api_based: false                               # Runs locally on GPU
+    batch_size: 4                                  # Batch size for local inference (reduced for 8GB VRAM)
+    max_new_tokens: 64                             # Max tokens for scoring response
+    dtype: "float16"                               # Model precision
+    quantization: "4bit"                           # 4-bit quantization via bitsandbytes (~5GB VRAM)
+
+  # GPT-4o: Proprietary multimodal model accessed via OpenAI API
+  gpt4o:
+    model_name: "gpt-4o"                           # OpenAI model identifier
+    api_based: true                                # Uses OpenAI API (requires OPENAI_API_KEY)
+    batch_size: 4                                  # Smaller batch size for API rate limits
+    max_new_tokens: 64                             # Max tokens for scoring response
+
+# --- Scoring Mode ---
+# pointwise: Score each candidate independently (e.g., "Rate 1-10 how well this matches")
+# pairwise:  Compare candidates in pairs (more accurate but O(n^2) comparisons)
+scoring_mode: "pointwise"
+
+# --- Final Retrieval Settings ---
+# After reranking, evaluate at these top-K cutoffs
+final_top_k: [10, 50]
+
+# --- Dataset Configuration ---
+dataset:
+  name: "fashion_iq"                        # Must match Approach 1 dataset
+  categories:
+    - dress
+    - shirt
+    - toptee
+  split: "val"                              # Evaluation split
+
+# --- Runtime Settings ---
+seed: 42                                    # Random seed for reproducibility
+device: "cuda"                              # Device for local model inference
+num_workers: 4                              # DataLoader workers
