@@ -56,3 +56,6 @@ scikit-learn                   # PCA, clustering, metrics
 
 # --- Quantization (4-bit inference for 8GB VRAM GPUs) ---
 bitsandbytes                   # 4-bit / 8-bit quantization for HuggingFace models
+
+# --- Google Gemini API ---
+google-generativeai            # Gemini 2.0 Flash for frontier model experiments

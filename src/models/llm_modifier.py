@@ -217,3 +217,64 @@ class APIModifier(BaseModifier):
                 backoff *= 2
 
         return ""  # unreachable
+
+
+# ---- Gemini API modifier ---------------------------------------------------
+
+class GeminiModifier(BaseModifier):
+    """Modifier that uses the Google Gemini API.
+
+    Parameters
+    ----------
+    model_name : str
+        Gemini model identifier (e.g. ``"gemini-2.0-flash"``).
+    api_key : str, optional
+        Google AI API key. Falls back to ``GEMINI_API_KEY`` env var.
+    max_retries : int
+        Number of retries on rate-limit / transient errors.
+    """
+
+    def __init__(
+        self,
+        model_name: str = "gemini-2.5-flash",
+        api_key: Optional[str] = None,
+        max_retries: int = 5,
+    ) -> None:
+        self.model_name = model_name
+        self.max_retries = max_retries
+
+        import google.generativeai as genai
+
+        resolved_key = api_key or os.environ.get("GEMINI_API_KEY")
+        if not resolved_key:
+            raise ValueError(
+                "No Gemini API key provided. Pass api_key= or set GEMINI_API_KEY."
+            )
+        genai.configure(api_key=resolved_key)
+        self.model = genai.GenerativeModel(model_name)
+        logger.info("Gemini modifier ready (%s)", model_name)
+
+    def modify(self, description: str, modification: str) -> str:
+        prompt = MODIFIER_PROMPT.format(
+            description=description, modification=modification,
+        )
+
+        backoff = 1.0
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                response = self.model.generate_content(prompt)
+                result = (response.text or "").strip()
+                logger.debug("Modified description: %s", result[:120])
+                return result
+            except Exception as exc:
+                logger.warning(
+                    "Gemini API error (attempt %d/%d): %s",
+                    attempt, self.max_retries, exc,
+                )
+                if attempt == self.max_retries:
+                    logger.error("All retries exhausted for Gemini modifier.")
+                    return ""
+                time.sleep(backoff)
+                backoff *= 2
+
+        return ""

@@ -380,3 +380,75 @@ class GPT4oReranker(BaseReranker):
         """Score candidates sequentially (API calls are already batched
         at the HTTP level by the OpenAI client)."""
         return [self.score(ref_image, mod_text, img) for img in candidate_images]
+
+
+# ---- Gemini API reranker ----------------------------------------------------
+
+class GeminiReranker(BaseReranker):
+    """Reranker that uses the Google Gemini API.
+
+    Parameters
+    ----------
+    model_name : str
+        Gemini model identifier (e.g. ``"gemini-2.0-flash"``).
+    api_key : str, optional
+        Google AI API key. Falls back to ``GEMINI_API_KEY`` env var.
+    max_retries : int
+        Number of retries on rate-limit / transient errors.
+    """
+
+    def __init__(
+        self,
+        model_name: str = "gemini-2.5-flash",
+        api_key: Optional[str] = None,
+        max_retries: int = 5,
+    ) -> None:
+        self.model_name = model_name
+        self.max_retries = max_retries
+
+        import google.generativeai as genai
+
+        resolved_key = api_key or os.environ.get("GEMINI_API_KEY")
+        if not resolved_key:
+            raise ValueError(
+                "No Gemini API key provided. Pass api_key= or set GEMINI_API_KEY."
+            )
+        genai.configure(api_key=resolved_key)
+        self.model = genai.GenerativeModel(model_name)
+        logger.info("Gemini reranker ready (%s)", model_name)
+
+    def score(
+        self,
+        ref_image: PIL.Image.Image,
+        mod_text: str,
+        candidate_image: PIL.Image.Image,
+    ) -> float:
+        prompt = RERANKER_PROMPT.format(mod_text=mod_text)
+
+        backoff = 1.0
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                response = self.model.generate_content(
+                    [ref_image, candidate_image, prompt],
+                )
+                return _parse_score(response.text or "")
+            except Exception as exc:
+                logger.warning(
+                    "Gemini API error (attempt %d/%d): %s",
+                    attempt, self.max_retries, exc,
+                )
+                if attempt == self.max_retries:
+                    logger.error("All retries exhausted for Gemini reranker.")
+                    return 1.0
+                time.sleep(backoff)
+                backoff *= 2
+
+        return 1.0
+
+    def score_batch(
+        self,
+        ref_image: PIL.Image.Image,
+        mod_text: str,
+        candidate_images: list[PIL.Image.Image],
+    ) -> list[float]:
+        return [self.score(ref_image, mod_text, img) for img in candidate_images]

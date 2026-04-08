@@ -37,7 +37,7 @@ from PIL import Image
 from tqdm import tqdm
 
 from src.models.clip_encoder import CLIPEncoder
-from src.models.vlm_reranker import QwenVLReranker, GPT4oReranker
+from src.models.vlm_reranker import QwenVLReranker, GPT4oReranker, GeminiReranker
 from src.data import FashionIQDataset, FashionIQCatalog
 from src.retrieval.faiss_index import FaissIndex
 
@@ -134,7 +134,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--reranker",
         type=str,
-        choices=["qwen", "internvl", "gpt4o"],
+        choices=["qwen", "internvl", "gpt4o", "gemini"],
         default="qwen",
         help="Which VLM reranker to use.",
     )
@@ -179,6 +179,8 @@ def _load_reranker(reranker_name: str, cfg: dict, device: str):
             model_name=rcfg.get("model_name", "gpt-4o"),
             max_new_tokens=rcfg.get("max_new_tokens", 64),
         )
+    elif reranker_name == "gemini":
+        return GeminiReranker(model_name="gemini-2.5-flash")
     else:
         raise ValueError(f"Unknown reranker: {reranker_name}")
 
@@ -239,12 +241,15 @@ def main() -> None:
     a1_cfg = load_config(a1_config_path)
     clip_model_cfg = a1_cfg["clip_model"]
 
+    # For API-based rerankers (gpt4o, gemini), load CLIP on CPU to save memory
+    clip_device = "cpu" if args.reranker in ("gpt4o", "gemini") else device
+    logger.info("Loading CLIP on %s (reranker=%s)", clip_device, args.reranker)
     encoder = CLIPEncoder(
         model_name=clip_model_cfg["name"],
         pretrained=clip_model_cfg.get("pretrained"),
-        device=device,
+        device=clip_device,
     )
-    batch_size = a1_cfg.get("batch_size", 64)
+    batch_size = 8 if clip_device == "cpu" else a1_cfg.get("batch_size", 64)
 
     # ---- Load FAISS index ---------------------------------------------------
     logger.info("Loading FAISS index from %s ...", args.index_path)
@@ -429,6 +434,12 @@ def main() -> None:
         }
         all_results.append(result_entry)
 
+        # ---- Save after each category (so partial results survive crashes) ---
+        results_path = output_dir / f"approach2_{args.reranker}_results.json"
+        with open(results_path, "w", encoding="utf-8") as fh:
+            json.dump(all_results, fh, indent=2)
+        logger.info("Partial results saved to %s (%d categories done)", results_path, len(all_results))
+
         # ---- Print comparison -----------------------------------------------
         logger.info("")
         logger.info("  Comparison for %s:", category)
@@ -483,3 +494,6 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         logger.info("Interrupted by user.")
         sys.exit(130)
+    except Exception as e:
+        logger.exception("Fatal error: %s", e)
+        sys.exit(1)

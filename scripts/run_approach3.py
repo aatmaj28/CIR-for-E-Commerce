@@ -327,14 +327,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--captioner",
         type=str,
-        choices=["qwen", "gpt4o"],
+        choices=["qwen", "gpt4o", "gemini"],
         default="qwen",
         help="Which VLM to use for image captioning.",
     )
     parser.add_argument(
         "--modifier",
         type=str,
-        choices=["qwen", "gpt4o"],
+        choices=["qwen", "gpt4o", "gemini"],
         default="qwen",
         help="Which LLM to use for caption+modification merging.",
     )
@@ -363,6 +363,9 @@ def _build_captioner(name: str, cfg: dict, device: str):
             model_name=gcfg.get("model", "gpt-4o"),
             max_new_tokens=gcfg.get("max_new_tokens", 256),
         )
+    elif name == "gemini":
+        from src.models.vlm_captioner import GeminiCaptioner
+        return GeminiCaptioner(model_name="gemini-2.5-flash", mode="detailed")
     else:
         raise ValueError(f"Unknown captioner: {name}")
 
@@ -385,6 +388,9 @@ def _build_modifier(name: str, cfg: dict, device: str):
             model_name=gcfg.get("model", "gpt-4o"),
             max_new_tokens=gcfg.get("max_new_tokens", 256),
         )
+    elif name == "gemini":
+        from src.models.llm_modifier import GeminiModifier
+        return GeminiModifier(model_name="gemini-2.5-flash")
     else:
         raise ValueError(f"Unknown modifier: {name}")
 
@@ -507,6 +513,17 @@ def main() -> None:
             "t_caption": t_caption,
         }
 
+    # ---- Save intermediate results after Phase 1 ----------------------------
+    _intermediate_path = output_dir / f"approach3_{args.captioner}_{args.modifier}_intermediates.json"
+    _inter_data = {"phase": "captioning_done", "data": [
+        {"category": cat, "captions": cd["captions"], "mod_texts": cd["mod_texts"],
+         "ground_truths": cd["ground_truths"]}
+        for cat, cd in category_data.items()
+    ]}
+    with open(_intermediate_path, "w", encoding="utf-8") as fh:
+        json.dump(_inter_data, fh, indent=2)
+    logger.info("Phase 1 intermediates saved to %s", _intermediate_path)
+
     # ========================================================================
     # Phase 2: Free captioner, load modifier (text-only LLM, smaller)
     # ========================================================================
@@ -543,15 +560,33 @@ def main() -> None:
         cdata["modified_descriptions"] = modified_descriptions
         cdata["t_modify"] = t_mod
 
+    # ---- Save intermediate results after Phase 2 ----------------------------
+    _inter_data2 = {"phase": "modification_done", "data": [
+        {"category": cat, "captions": cd["captions"], "mod_texts": cd["mod_texts"],
+         "ground_truths": cd["ground_truths"],
+         "modified_descriptions": cd.get("modified_descriptions", [])}
+        for cat, cd in category_data.items()
+    ]}
+    with open(_intermediate_path, "w", encoding="utf-8") as fh:
+        json.dump(_inter_data2, fh, indent=2)
+    logger.info("Phase 2 intermediates saved to %s", _intermediate_path)
+
     # ========================================================================
     # Phase 3: Free modifier, load CLIP for text-to-image retrieval
     # ========================================================================
     logger.info("Freeing modifier from GPU ...")
     del modifier
+    import gc
+    gc.collect()
     torch.cuda.empty_cache()
+    time.sleep(2)  # Give GPU time to fully release memory
 
     logger.info("Loading CLIP encoder: %s (pretrained=%s)", clip_model_name, clip_pretrained)
-    encoder = CLIPEncoder(model_name=clip_model_name, pretrained=clip_pretrained, device=device)
+    try:
+        encoder = CLIPEncoder(model_name=clip_model_name, pretrained=clip_pretrained, device=device)
+    except Exception:
+        logger.warning("Failed to load CLIP on GPU, trying CPU ...")
+        encoder = CLIPEncoder(model_name=clip_model_name, pretrained=clip_pretrained, device="cpu")
 
     for category in categories:
         if category not in category_data:

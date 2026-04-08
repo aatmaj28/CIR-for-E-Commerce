@@ -265,3 +265,66 @@ class GPT4oCaptioner(BaseCaptioner):
                 backoff *= 2
 
         return ""  # unreachable
+
+
+# ---- Gemini API captioner ---------------------------------------------------
+
+class GeminiCaptioner(BaseCaptioner):
+    """Captioner that uses the Google Gemini API.
+
+    Parameters
+    ----------
+    model_name : str
+        Gemini model identifier (e.g. ``"gemini-2.0-flash"``).
+    api_key : str, optional
+        Google AI API key. Falls back to ``GEMINI_API_KEY`` env var.
+    mode : str
+        ``"brief"`` or ``"detailed"``.
+    max_retries : int
+        Number of retries on rate-limit / transient errors.
+    """
+
+    def __init__(
+        self,
+        model_name: str = "gemini-2.5-flash",
+        api_key: Optional[str] = None,
+        mode: str = "detailed",
+        max_retries: int = 5,
+    ) -> None:
+        self.model_name = model_name
+        self.mode = mode
+        self.max_retries = max_retries
+
+        import google.generativeai as genai
+
+        resolved_key = api_key or os.environ.get("GEMINI_API_KEY")
+        if not resolved_key:
+            raise ValueError(
+                "No Gemini API key provided. Pass api_key= or set GEMINI_API_KEY."
+            )
+        genai.configure(api_key=resolved_key)
+        self.model = genai.GenerativeModel(model_name)
+        logger.info("Gemini captioner ready (%s, mode=%s)", model_name, mode)
+
+    def caption(self, image: PIL.Image.Image, prompt: Optional[str] = None) -> str:
+        prompt_text = prompt if prompt else _get_prompt(self.mode)
+
+        backoff = 1.0
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                response = self.model.generate_content([image, prompt_text])
+                caption_text = (response.text or "").strip()
+                logger.debug("Caption (%s): %s", self.mode, caption_text[:120])
+                return caption_text
+            except Exception as exc:
+                logger.warning(
+                    "Gemini API error (attempt %d/%d): %s",
+                    attempt, self.max_retries, exc,
+                )
+                if attempt == self.max_retries:
+                    logger.error("All retries exhausted for Gemini captioner.")
+                    return ""
+                time.sleep(backoff)
+                backoff *= 2
+
+        return ""
