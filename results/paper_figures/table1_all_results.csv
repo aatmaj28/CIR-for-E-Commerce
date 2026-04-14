@@ -1,0 +1,22 @@
+Approach,Model,Category,R@10,R@50,Latency (s)
+1. Embedding Fusion,CLIP ViT-H-14 (α=0.3),dress,0.2013,0.3718,0.52
+1. Embedding Fusion,CLIP ViT-H-14 (α=0.3),shirt,0.289,0.4622,0.52
+1. Embedding Fusion,CLIP ViT-H-14 (α=0.3),toptee,0.3391,0.5217,0.5
+2. VLM Reranking,Qwen2.5-VL-3B,dress,0.22,0.26,13300.76
+2. VLM Reranking,Qwen2.5-VL-3B,shirt,0.32,0.35,8986.12
+2. VLM Reranking,Qwen2.5-VL-3B,toptee,0.37,0.46,10813.23
+2. VLM Reranking,Gemini 2.5 Flash,dress,0.24,0.26,11651.79
+2. VLM Reranking,Gemini 2.5 Flash,shirt,0.32,0.35,10936.5
+2. VLM Reranking,Gemini 2.5 Flash,toptee,0.43,0.46,11784.38
+2. VLM Reranking,GPT-4o,dress,0.24,0.26,2987.35
+2. VLM Reranking,GPT-4o,shirt,0.31,0.35,3151.57
+2. VLM Reranking,GPT-4o,toptee,0.41,0.46,3052.3
+3. Textual Inversion,Qwen2.5-VL-3B,dress,0.14,0.22,3058.69
+3. Textual Inversion,Qwen2.5-VL-3B,shirt,0.12,0.3,3384.89
+3. Textual Inversion,Qwen2.5-VL-3B,toptee,0.18,0.42,3247.51
+3. Textual Inversion,Gemini 2.5 Flash,dress,0.08,0.22,952.76
+3. Textual Inversion,Gemini 2.5 Flash,shirt,0.14,0.28,911.54
+3. Textual Inversion,Gemini 2.5 Flash,toptee,0.12,0.38,902.28
+3. Textual Inversion,GPT-4o,dress,0.2,0.3,283.38
+3. Textual Inversion,GPT-4o,shirt,0.22,0.42,276.52
+3. Textual Inversion,GPT-4o,toptee,0.22,0.48,264.92

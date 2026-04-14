@@ -1,0 +1,470 @@
+[
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.1,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1507,
+      "recall@50": 0.289
+    },
+    "num_queries": 2017,
+    "latency_s": 0.49
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.2,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1914,
+      "recall@50": 0.3599
+    },
+    "num_queries": 2017,
+    "latency_s": 0.5
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.3,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2013,
+      "recall@50": 0.3718
+    },
+    "num_queries": 2017,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.4,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.171,
+      "recall@50": 0.3277
+    },
+    "num_queries": 2017,
+    "latency_s": 0.53
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.5,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1259,
+      "recall@50": 0.2722
+    },
+    "num_queries": 2017,
+    "latency_s": 0.51
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.6,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0803,
+      "recall@50": 0.2132
+    },
+    "num_queries": 2017,
+    "latency_s": 0.51
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.7,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0595,
+      "recall@50": 0.1567
+    },
+    "num_queries": 2017,
+    "latency_s": 0.51
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.8,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0436,
+      "recall@50": 0.1274
+    },
+    "num_queries": 2017,
+    "latency_s": 0.48
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "weighted_avg",
+    "alpha": 0.9,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0342,
+      "recall@50": 0.1066
+    },
+    "num_queries": 2017,
+    "latency_s": 0.49
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "arithmetic",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1259,
+      "recall@50": 0.2722
+    },
+    "num_queries": 2017,
+    "latency_s": 0.47
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "element_wise_product",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0035,
+      "recall@50": 0.0104
+    },
+    "num_queries": 2017,
+    "latency_s": 0.55
+  },
+  {
+    "approach": "approach1",
+    "category": "dress",
+    "strategy": "concat_pca",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0,
+      "recall@50": 0.001
+    },
+    "num_queries": 2017,
+    "latency_s": 1.93
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.1,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2448,
+      "recall@50": 0.3754
+    },
+    "num_queries": 2038,
+    "latency_s": 0.51
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.2,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2905,
+      "recall@50": 0.4441
+    },
+    "num_queries": 2038,
+    "latency_s": 0.51
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.3,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.289,
+      "recall@50": 0.4622
+    },
+    "num_queries": 2038,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.4,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.263,
+      "recall@50": 0.4259
+    },
+    "num_queries": 2038,
+    "latency_s": 0.51
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.5,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2184,
+      "recall@50": 0.371
+    },
+    "num_queries": 2038,
+    "latency_s": 0.53
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.6,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1668,
+      "recall@50": 0.3184
+    },
+    "num_queries": 2038,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.7,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1364,
+      "recall@50": 0.2723
+    },
+    "num_queries": 2038,
+    "latency_s": 0.56
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.8,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1109,
+      "recall@50": 0.2404
+    },
+    "num_queries": 2038,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "weighted_avg",
+    "alpha": 0.9,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0962,
+      "recall@50": 0.2198
+    },
+    "num_queries": 2038,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "arithmetic",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2184,
+      "recall@50": 0.371
+    },
+    "num_queries": 2038,
+    "latency_s": 0.49
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "element_wise_product",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0,
+      "recall@50": 0.0
+    },
+    "num_queries": 2038,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1",
+    "category": "shirt",
+    "strategy": "concat_pca",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0,
+      "recall@50": 0.0
+    },
+    "num_queries": 2038,
+    "latency_s": 1.99
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.1,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2601,
+      "recall@50": 0.4309
+    },
+    "num_queries": 1961,
+    "latency_s": 0.44
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.2,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.3335,
+      "recall@50": 0.511
+    },
+    "num_queries": 1961,
+    "latency_s": 0.49
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.3,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.3391,
+      "recall@50": 0.5217
+    },
+    "num_queries": 1961,
+    "latency_s": 0.5
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.4,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2932,
+      "recall@50": 0.4742
+    },
+    "num_queries": 1961,
+    "latency_s": 0.49
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.5,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2371,
+      "recall@50": 0.4003
+    },
+    "num_queries": 1961,
+    "latency_s": 0.51
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.6,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1708,
+      "recall@50": 0.3325
+    },
+    "num_queries": 1961,
+    "latency_s": 0.49
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.7,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.1265,
+      "recall@50": 0.2682
+    },
+    "num_queries": 1961,
+    "latency_s": 0.5
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.8,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0999,
+      "recall@50": 0.2218
+    },
+    "num_queries": 1961,
+    "latency_s": 0.49
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "weighted_avg",
+    "alpha": 0.9,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0826,
+      "recall@50": 0.1902
+    },
+    "num_queries": 1961,
+    "latency_s": 0.48
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "arithmetic",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2371,
+      "recall@50": 0.4003
+    },
+    "num_queries": 1961,
+    "latency_s": 0.47
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "element_wise_product",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0005,
+      "recall@50": 0.0036
+    },
+    "num_queries": 1961,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1",
+    "category": "toptee",
+    "strategy": "concat_pca",
+    "alpha": null,
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.0,
+      "recall@50": 0.0005
+    },
+    "num_queries": 1961,
+    "latency_s": 1.97
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "approach": "approach3",
+    "category": "dress",
+    "captioner": "gpt4o",
+    "modifier": "gpt4o",
+    "caption_detail": "detailed",
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.2,
+      "recall@50": 0.3
+    },
+    "num_queries": 50,
+    "caption_latency_s": 144.89,
+    "retrieval_latency_s": 0.56,
+    "total_latency_s": 283.38
+  },
+  {
+    "approach": "approach3",
+    "category": "shirt",
+    "captioner": "gpt4o",
+    "modifier": "gpt4o",
+    "caption_detail": "detailed",
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.22,
+      "recall@50": 0.42
+    },
+    "num_queries": 50,
+    "caption_latency_s": 144.89,
+    "retrieval_latency_s": 0.21,
+    "total_latency_s": 276.52
+  },
+  {
+    "approach": "approach3",
+    "category": "toptee",
+    "captioner": "gpt4o",
+    "modifier": "gpt4o",
+    "caption_detail": "detailed",
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.22,
+      "recall@50": 0.48
+    },
+    "num_queries": 50,
+    "caption_latency_s": 144.89,
+    "retrieval_latency_s": 0.21,
+    "total_latency_s": 264.92
+  }
+]

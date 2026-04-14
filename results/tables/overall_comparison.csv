@@ -1,0 +1,19 @@
+approach,recall@10,recall@50,latency_s
+A1: weighted_avg_a0.1,0.2185,0.3651,0.48
+A1: weighted_avg_a0.2,0.2718,0.4383,0.5
+A1: weighted_avg_a0.3,0.2765,0.4519,0.51
+A1: weighted_avg_a0.4,0.2424,0.4093,0.51
+A1: weighted_avg_a0.5,0.1938,0.3478,0.52
+A1: weighted_avg_a0.6,0.1393,0.288,0.51
+A1: weighted_avg_a0.7,0.1075,0.2324,0.52
+A1: weighted_avg_a0.8,0.0848,0.1965,0.5
+A1: weighted_avg_a0.9,0.071,0.1722,0.5
+A1: arithmetic,0.1938,0.3478,0.48
+A1: element_wise_product,0.0013,0.0047,0.53
+A1: concat_pca,0.0,0.0005,1.96
+A2: gemini,0.33,0.3567,11457.56
+A2: gpt4o,0.32,0.3567,3063.74
+A2: qwen,0.3033,0.3567,11033.37
+A3: gemini+gemini,0.1133,0.2933,922.19
+A3: gpt4o+gpt4o,0.2133,0.4,274.94
+A3: qwen+qwen,0.1467,0.3133,3230.36

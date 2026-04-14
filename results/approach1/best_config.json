@@ -1,0 +1,7 @@
+{
+  "strategy": "weighted_avg",
+  "alpha": 0.3,
+  "model_type": "clip",
+  "category": "toptee",
+  "recall@10": 0.3391
+}

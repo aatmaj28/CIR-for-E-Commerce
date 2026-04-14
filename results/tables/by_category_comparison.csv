@@ -1,0 +1,22 @@
+approach,category,recall@10,recall@50,latency_s
+A1: weighted_avg_a0.3,dress,0.2013,0.3718,0.52
+A1: weighted_avg_a0.2,shirt,0.2905,0.4441,0.51
+A1: weighted_avg_a0.3,toptee,0.3391,0.5217,0.5
+A2: gemini,dress,0.24,0.26,11651.79
+A2: gemini,shirt,0.32,0.35,10936.5
+A2: gemini,toptee,0.43,0.46,11784.38
+A2: gpt4o,dress,0.24,0.26,2987.35
+A2: gpt4o,shirt,0.31,0.35,3151.57
+A2: gpt4o,toptee,0.41,0.46,3052.3
+A2: qwen,dress,0.22,0.26,13300.76
+A2: qwen,shirt,0.32,0.35,8986.12
+A2: qwen,toptee,0.37,0.46,10813.23
+A3: gemini+gemini,dress,0.08,0.22,952.76
+A3: gemini+gemini,shirt,0.14,0.28,911.54
+A3: gemini+gemini,toptee,0.12,0.38,902.28
+A3: gpt4o+gpt4o,dress,0.2,0.3,283.38
+A3: gpt4o+gpt4o,shirt,0.22,0.42,276.52
+A3: gpt4o+gpt4o,toptee,0.22,0.48,264.92
+A3: qwen+qwen,dress,0.14,0.22,3058.69
+A3: qwen+qwen,shirt,0.12,0.3,3384.89
+A3: qwen+qwen,toptee,0.18,0.42,3247.51

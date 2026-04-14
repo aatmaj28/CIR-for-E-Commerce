@@ -1,0 +1,50 @@
+[
+  {
+    "approach": "approach3",
+    "category": "dress",
+    "captioner": "qwen",
+    "modifier": "qwen",
+    "caption_detail": "detailed",
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.14,
+      "recall@50": 0.22
+    },
+    "num_queries": 50,
+    "caption_latency_s": 1673.91,
+    "retrieval_latency_s": 3.3,
+    "total_latency_s": 3058.69
+  },
+  {
+    "approach": "approach3",
+    "category": "shirt",
+    "captioner": "qwen",
+    "modifier": "qwen",
+    "caption_detail": "detailed",
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.12,
+      "recall@50": 0.3
+    },
+    "num_queries": 50,
+    "caption_latency_s": 1673.91,
+    "retrieval_latency_s": 2.51,
+    "total_latency_s": 3384.89
+  },
+  {
+    "approach": "approach3",
+    "category": "toptee",
+    "captioner": "qwen",
+    "modifier": "qwen",
+    "caption_detail": "detailed",
+    "model_type": "clip",
+    "metrics": {
+      "recall@10": 0.18,
+      "recall@50": 0.42
+    },
+    "num_queries": 50,
+    "caption_latency_s": 1673.91,
+    "retrieval_latency_s": 2.5,
+    "total_latency_s": 3247.51
+  }
+]
