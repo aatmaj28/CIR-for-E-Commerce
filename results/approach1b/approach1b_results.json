@@ -1,0 +1,131 @@
+[
+  {
+    "approach": "approach1b",
+    "category": "dress",
+    "strategy": "weighted_avg_baseline",
+    "metrics": {
+      "recall@10": 0.2013,
+      "recall@50": 0.3718
+    },
+    "num_queries": 2017
+  },
+  {
+    "approach": "approach1b",
+    "category": "dress",
+    "strategy": "learned_linear",
+    "metrics": {
+      "recall@10": 0.1696,
+      "recall@50": 0.3421
+    },
+    "num_queries": 2017,
+    "latency_s": 0.5
+  },
+  {
+    "approach": "approach1b",
+    "category": "dress",
+    "strategy": "learned_mlp",
+    "metrics": {
+      "recall@10": 0.1269,
+      "recall@50": 0.289
+    },
+    "num_queries": 2017,
+    "latency_s": 0.55
+  },
+  {
+    "approach": "approach1b",
+    "category": "dress",
+    "strategy": "learned_gated",
+    "metrics": {
+      "recall@10": 0.179,
+      "recall@50": 0.3416
+    },
+    "num_queries": 2017,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1b",
+    "category": "shirt",
+    "strategy": "weighted_avg_baseline",
+    "metrics": {
+      "recall@10": 0.289,
+      "recall@50": 0.4622
+    },
+    "num_queries": 2038
+  },
+  {
+    "approach": "approach1b",
+    "category": "shirt",
+    "strategy": "learned_linear",
+    "metrics": {
+      "recall@10": 0.1644,
+      "recall@50": 0.3415
+    },
+    "num_queries": 2038,
+    "latency_s": 0.61
+  },
+  {
+    "approach": "approach1b",
+    "category": "shirt",
+    "strategy": "learned_mlp",
+    "metrics": {
+      "recall@10": 0.133,
+      "recall@50": 0.2885
+    },
+    "num_queries": 2038,
+    "latency_s": 0.55
+  },
+  {
+    "approach": "approach1b",
+    "category": "shirt",
+    "strategy": "learned_gated",
+    "metrics": {
+      "recall@10": 0.2419,
+      "recall@50": 0.4146
+    },
+    "num_queries": 2038,
+    "latency_s": 0.52
+  },
+  {
+    "approach": "approach1b",
+    "category": "toptee",
+    "strategy": "weighted_avg_baseline",
+    "metrics": {
+      "recall@10": 0.3391,
+      "recall@50": 0.5217
+    },
+    "num_queries": 1961
+  },
+  {
+    "approach": "approach1b",
+    "category": "toptee",
+    "strategy": "learned_linear",
+    "metrics": {
+      "recall@10": 0.1973,
+      "recall@50": 0.3774
+    },
+    "num_queries": 1961,
+    "latency_s": 0.48
+  },
+  {
+    "approach": "approach1b",
+    "category": "toptee",
+    "strategy": "learned_mlp",
+    "metrics": {
+      "recall@10": 0.1617,
+      "recall@50": 0.3202
+    },
+    "num_queries": 1961,
+    "latency_s": 0.54
+  },
+  {
+    "approach": "approach1b",
+    "category": "toptee",
+    "strategy": "learned_gated",
+    "metrics": {
+      "recall@10": 0.2713,
+      "recall@50": 0.4595
+    },
+    "num_queries": 1961,
+    "latency_s": 0.53
+  }
+]
