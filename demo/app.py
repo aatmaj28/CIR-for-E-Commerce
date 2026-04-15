@@ -642,43 +642,100 @@ def search_fn(
 # Gradio UI
 # ---------------------------------------------------------------------------
 
-def build_demo() -> gr.Blocks:
+def build_demo() -> tuple:
     """Construct and return the Gradio Blocks application."""
 
-    theme = gr.themes.Base(
-        primary_hue=gr.themes.colors.blue,
-        neutral_hue=gr.themes.colors.gray,
-        font=gr.themes.GoogleFont("Inter"),
+    theme = gr.themes.Soft(
+        primary_hue=gr.themes.colors.indigo,
+        secondary_hue=gr.themes.colors.purple,
+        neutral_hue=gr.themes.colors.slate,
+        font=[gr.themes.GoogleFont("Plus Jakarta Sans"), gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"],
+        font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "monospace"],
     ).set(
-        body_background_fill="#1a1a2e",
-        body_background_fill_dark="#1a1a2e",
-        block_background_fill="#16213e",
-        block_background_fill_dark="#16213e",
-        block_label_text_color="#e0e0e0",
-        block_label_text_color_dark="#e0e0e0",
-        body_text_color="#e0e0e0",
-        body_text_color_dark="#e0e0e0",
-        button_primary_background_fill="#0f3460",
-        button_primary_background_fill_dark="#0f3460",
+        body_background_fill="linear-gradient(135deg, #0f0c29 0%, #1a1a3e 50%, #24243e 100%)",
+        body_background_fill_dark="linear-gradient(135deg, #0f0c29 0%, #1a1a3e 50%, #24243e 100%)",
+        block_background_fill="rgba(30, 30, 60, 0.7)",
+        block_background_fill_dark="rgba(30, 30, 60, 0.7)",
+        block_border_width="1px",
+        block_border_color="rgba(99, 102, 241, 0.2)",
+        block_label_text_color="#c7d2fe",
+        block_label_text_color_dark="#c7d2fe",
+        body_text_color="#e2e8f0",
+        body_text_color_dark="#e2e8f0",
+        button_primary_background_fill="linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
+        button_primary_background_fill_dark="linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
+        button_primary_background_fill_hover="linear-gradient(135deg, #818cf8 0%, #a78bfa 100%)",
         button_primary_text_color="#ffffff",
         button_primary_text_color_dark="#ffffff",
-        input_background_fill="#0f3460",
-        input_background_fill_dark="#0f3460",
+        button_secondary_background_fill="rgba(99, 102, 241, 0.15)",
+        button_secondary_background_fill_dark="rgba(99, 102, 241, 0.15)",
+        button_secondary_text_color="#c7d2fe",
+        button_secondary_text_color_dark="#c7d2fe",
+        input_background_fill="rgba(15, 15, 40, 0.6)",
+        input_background_fill_dark="rgba(15, 15, 40, 0.6)",
+        input_border_color="rgba(99, 102, 241, 0.3)",
+        input_border_color_dark="rgba(99, 102, 241, 0.3)",
+        shadow_drop="0 4px 20px rgba(0, 0, 0, 0.3)",
+        shadow_drop_lg="0 8px 30px rgba(0, 0, 0, 0.4)",
     )
 
-    with gr.Blocks(
-        theme=theme,
-        title="Multimodal Composed Image Retrieval Demo",
-        css="""
-            .main-title { text-align: center; color: #e0e0e0; margin-bottom: 4px; }
-            .main-desc  { text-align: center; color: #a0a0c0; margin-bottom: 16px; font-size: 0.95em; }
-            .caption-box textarea { font-size: 0.85em; }
-        """,
-    ) as demo:
+    custom_css = """
+            .main-header {
+                text-align: center;
+                padding: 20px 0 5px 0;
+            }
+            .main-header h1 {
+                background: linear-gradient(135deg, #818cf8, #c084fc, #f472b6);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                font-size: 2.2em !important;
+                font-weight: 800 !important;
+                letter-spacing: -0.5px;
+                margin-bottom: 0 !important;
+            }
+            .main-desc {
+                text-align: center;
+                color: #94a3b8 !important;
+                font-size: 1.05em !important;
+                margin-bottom: 20px !important;
+                font-weight: 400;
+            }
+            .section-header h2 {
+                color: #c7d2fe !important;
+                font-weight: 700 !important;
+                border-bottom: 2px solid rgba(99, 102, 241, 0.3);
+                padding-bottom: 8px;
+            }
+            .approach-header h3 {
+                color: #a5b4fc !important;
+                font-weight: 600 !important;
+                font-size: 1em !important;
+            }
+            .caption-box textarea {
+                font-size: 0.85em;
+                color: #cbd5e1 !important;
+                background: rgba(15, 15, 40, 0.4) !important;
+                border: 1px solid rgba(99, 102, 241, 0.2) !important;
+                border-radius: 8px !important;
+            }
+            .divider { border-top: 1px solid rgba(99, 102, 241, 0.15) !important; margin: 16px 0 !important; }
+            .gr-button-secondary {
+                border: 1px solid rgba(99, 102, 241, 0.3) !important;
+                border-radius: 20px !important;
+                transition: all 0.2s ease !important;
+            }
+            .gr-button-secondary:hover {
+                background: rgba(99, 102, 241, 0.25) !important;
+                border-color: rgba(129, 140, 248, 0.5) !important;
+            }
+            footer { opacity: 0.3 !important; }
+        """
+
+    with gr.Blocks() as demo:
         # ---- Header ------------------------------------------------------
         gr.Markdown(
             "# Multimodal Composed Image Retrieval Demo",
-            elem_classes=["main-title"],
+            elem_classes=["main-header"],
         )
         gr.Markdown(
             "Upload a reference product image and describe how you'd like "
@@ -743,14 +800,14 @@ def build_demo() -> gr.Blocks:
                         btn = gr.Button(query, size="sm", variant="secondary")
                         example_query_btns.append(btn)
 
-        gr.Markdown("---")
+        gr.Markdown("", elem_classes=["divider"])
 
         # ---- Results Panel (three columns) --------------------------------
-        gr.Markdown("## Retrieval Results")
+        gr.Markdown("## Retrieval Results", elem_classes=["section-header"])
 
         with gr.Row(equal_height=True):
             with gr.Column():
-                gr.Markdown("### Approach 1 -- Embedding Fusion")
+                gr.Markdown("### Approach 1 -- Embedding Fusion", elem_classes=["approach-header"])
                 gallery_1 = gr.Gallery(
                     label="Top-6 Retrieved (Fusion)",
                     columns=3,
@@ -760,7 +817,7 @@ def build_demo() -> gr.Blocks:
                 )
 
             with gr.Column():
-                gr.Markdown("### Approach 2 -- VLM Reranking")
+                gr.Markdown("### Approach 2 -- VLM Reranking", elem_classes=["approach-header"])
                 gallery_2 = gr.Gallery(
                     label="Top-6 Retrieved (Reranked)",
                     columns=3,
@@ -770,7 +827,7 @@ def build_demo() -> gr.Blocks:
                 )
 
             with gr.Column():
-                gr.Markdown("### Approach 3 -- Textual Inversion")
+                gr.Markdown("### Approach 3 -- Textual Inversion", elem_classes=["approach-header"])
                 gallery_3 = gr.Gallery(
                     label="Top-6 Retrieved (Text Inversion)",
                     columns=3,
@@ -791,10 +848,10 @@ def build_demo() -> gr.Blocks:
                     elem_classes=["caption-box"],
                 )
 
-        gr.Markdown("---")
+        gr.Markdown("", elem_classes=["divider"])
 
         # ---- Metrics Panel ------------------------------------------------
-        gr.Markdown("## Query Latency")
+        gr.Markdown("## Query Latency", elem_classes=["section-header"])
         metrics_table = gr.Dataframe(
             headers=["Approach", "Latency (s)"],
             label="Timing",
@@ -840,7 +897,22 @@ def build_demo() -> gr.Blocks:
                 outputs=[ref_image],
             )
 
-    return demo
+        # ---- Footer ----------------------------------------------------------
+        gr.Markdown("", elem_classes=["divider"])
+        gr.HTML(
+            """
+            <div style="text-align: center; padding: 16px 0 8px 0; opacity: 0.7;">
+                <p style="color: #a5b4fc; font-size: 0.95em; font-weight: 600; margin-bottom: 4px;">
+                    CS6180 — Foundations of Generative AI | Spring 2026 | Northeastern University
+                </p>
+                <p style="color: #94a3b8; font-size: 0.85em; margin: 0;">
+                    Built by Sai Ritish Reddy Musku · Chandan Gowda Keelara Shivanna · Aatmaj Amol Salunke
+                </p>
+            </div>
+            """
+        )
+
+    return demo, theme, custom_css
 
 
 # ---------------------------------------------------------------------------
@@ -884,10 +956,12 @@ def main() -> None:
     load_models()
     logger.info("Model loading complete. Building UI ...")
 
-    demo = build_demo()
+    demo, theme, custom_css = build_demo()
     demo.launch(
         server_port=args.port,
         share=args.share,
+        theme=theme,
+        css=custom_css,
     )
 
 
