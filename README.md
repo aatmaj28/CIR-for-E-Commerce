@@ -10,164 +10,204 @@ A systematic comparison of three VLM-based retrieval architectures for composed 
 
 ## Results
 
-| Approach | dress R@10 | shirt R@10 | toptee R@10 | Avg R@10 | Latency |
-|----------|-----------|-----------|------------|---------|---------|
-| **1. Embedding Fusion** (CLIP, alpha=0.3) | 0.201 | 0.289 | 0.339 | **0.276** | ~0.5s |
-| **2. VLM Reranking** (Qwen2.5-VL-3B) | 0.220 | 0.320 | 0.370 | **0.303** | ~110s |
-| **3. Textual Inversion** (Qwen2.5-VL-3B) | 0.140 | 0.120 | 0.180 | **0.147** | ~65s |
+| Approach | Model | dress R@10 | shirt R@10 | toptee R@10 | Avg R@10 | Latency |
+|----------|-------|-----------|-----------|------------|---------|---------|
+| **1. Embedding Fusion** (alpha=0.3) | CLIP ViT-H-14 | 0.201 | 0.289 | 0.339 | **0.276** | ~0.5s |
+| **2. VLM Reranking** | Qwen2.5-VL-3B | 0.220 | 0.320 | 0.370 | **0.303** | ~110s |
+| **2. VLM Reranking** | Gemini 2.5 Flash | 0.240 | 0.320 | 0.430 | **0.330** | ~115s |
+| **2. VLM Reranking** | GPT-4o | 0.240 | 0.310 | 0.410 | **0.320** | ~31s |
+| **3. Textual Inversion** | Qwen2.5-VL-3B | 0.140 | 0.120 | 0.180 | **0.147** | ~65s |
+| **3. Textual Inversion** | Gemini 2.5 Flash | 0.080 | 0.140 | 0.120 | **0.113** | ~18s |
+| **3. Textual Inversion** | GPT-4o | 0.200 | 0.220 | 0.220 | **0.213** | ~5.5s |
 
 Key findings:
-- Weighted average fusion at alpha=0.2-0.3 (text-heavy) consistently outperforms other fusion strategies
-- VLM reranking provides modest gains (+4% R@10 on toptee) but at 10,000x latency cost
-- Textual inversion loses visual information during the caption step, resulting in lower retrieval accuracy
-- Element-wise product and concat+PCA fusion strategies are ineffective for this task
+- Weighted average fusion at alpha=0.3 (text-heavy) consistently outperforms other fusion strategies
+- VLM reranking with Gemini 2.5 Flash achieves the best accuracy (Avg R@10=0.330) but at 10,000x latency
+- Textual inversion underperforms direct fusion regardless of model quality -- information bottleneck in caption step
+- Better VLM does not equal better retrieval: Gemini underperforms Qwen-3B for textual inversion
+- Learned fusion models (linear, MLP, gated) failed to beat simple weighted average -- CLIP's pretrained space is already optimal for linear fusion
 
-## Project Structure
+## Code Structure
 
 ```
-configs/                        # YAML experiment configs
-src/
-  data/                         # Fashion-IQ dataset loader & transforms
-  models/                       # CLIP encoder, VLM reranker, captioner, LLM modifier
-  retrieval/                    # FAISS index, fusion strategies, reranking & textual inversion pipelines
-  evaluation/                   # Recall@K, NDCG, MRR metrics & evaluation pipeline
-  utils/                        # Seed, device, config, timing utilities
-scripts/
-  download_images.py            # Download Fashion-IQ images from Amazon URLs
-  build_index.py                # Build FAISS index from catalog images
-  run_approach1.py              # Run embedding fusion experiments
-  run_approach2.py              # Run VLM reranking experiments
-  run_approach3.py              # Run textual inversion experiments
-  evaluate.py                   # Comparative evaluation & plot generation
-notebooks/                      # 6 analysis notebooks (data exploration, per-approach, comparative)
-demo/
-  app.py                        # Gradio interactive demo
+composed-image-retrieval/
+|
+|-- configs/                          # Experiment configuration files
+|   |-- approach1_fusion.yaml         # CLIP embedding fusion settings (alpha, strategies)
+|   |-- approach2_rerank.yaml         # VLM reranking settings (model configs, top-K)
+|   |-- approach3_textinv.yaml        # Textual inversion settings (captioner, modifier)
+|
+|-- src/                              # Core source modules
+|   |-- data/
+|   |   |-- fashion_iq.py             # Fashion-IQ dataset loader (FashionIQDataset, FashionIQCatalog)
+|   |   |-- transforms.py             # Image transforms for CLIP/SigLIP models
+|   |
+|   |-- models/
+|   |   |-- clip_encoder.py           # OpenCLIP ViT-H-14 encoder wrapper (image + text encoding)
+|   |   |-- vlm_reranker.py           # VLM rerankers (QwenVLReranker, GPT4oReranker, GeminiReranker)
+|   |   |-- vlm_captioner.py          # VLM captioners (QwenVLCaptioner, GPT4oCaptioner, GeminiCaptioner)
+|   |   |-- llm_modifier.py           # LLM text modifiers (LocalLLMModifier, APIModifier, GeminiModifier)
+|   |
+|   |-- retrieval/
+|   |   |-- faiss_index.py            # FAISS index wrapper (build, search, save/load)
+|   |   |-- fusion.py                 # Embedding fusion strategies (weighted avg, arithmetic, etc.)
+|   |   |-- reranker.py               # Reranking pipeline (initial retrieval + VLM scoring)
+|   |   |-- textual_inv.py            # Textual inversion pipeline (caption -> modify -> retrieve)
+|   |
+|   |-- evaluation/
+|   |   |-- metrics.py                # Recall@K, NDCG, MRR, bootstrap confidence intervals
+|   |   |-- evaluator.py              # Full evaluation pipeline with W&B logging
+|   |
+|   |-- utils/
+|       |-- helpers.py                # Seed, device, config loading, timing utilities
+|
+|-- scripts/                          # Executable experiment scripts
+|   |-- download_images.py            # Download Fashion-IQ images from Amazon URLs
+|   |-- build_index.py                # Build FAISS index from catalog images
+|   |-- run_approach1.py              # Run embedding fusion experiments (alpha sweep, all strategies)
+|   |-- run_approach2.py              # Run VLM reranking experiments (Qwen/Gemini/GPT-4o)
+|   |-- run_approach2_api_only.py     # API-only reranking for low-memory systems
+|   |-- run_approach3.py              # Run textual inversion experiments
+|   |-- run_learned_fusion.py         # Learned fusion experiment (feedback response)
+|   |-- evaluate.py                   # Comparative evaluation & chart generation
+|   |-- generate_paper_figures.py     # Publication-quality figure generation
+|
+|-- notebooks/                        # Analysis Jupyter notebooks
+|   |-- 01_data_exploration.ipynb     # Dataset statistics, modification type distribution
+|   |-- 02_approach1_analysis.ipynb   # Alpha sweep, fusion strategy comparison
+|   |-- 03_approach2_analysis.ipynb   # Before/after reranking analysis
+|   |-- 04_approach3_analysis.ipynb   # Caption quality, textual inversion analysis
+|   |-- 05_comparative_results.ipynb  # Cross-approach comparison, Pareto frontier
+|   |-- 06_qualitative_analysis.ipynb # Retrieved image examples, failure analysis
+|
+|-- demo/
+|   |-- app.py                        # Gradio interactive demo (upload image + modify -> retrieve)
+|
+|-- docs/                             # Project documentation
+|   |-- project_documentation.md      # Comprehensive project writeup
+|   |-- feedback2_comparison_with_prior_work.md  # Comparison with published baselines
+|
+|-- paper/
+|   |-- main.tex                      # LaTeX paper draft
+|   |-- neurips_2026.tex              # NeurIPS template
+|
+|-- results/                          # Experiment outputs (JSON results, figures, tables)
+|-- data/                             # Dataset (images + annotations, not tracked in git)
+|-- requirements.txt                  # Python dependencies with versions
 ```
+
+## Libraries and Versions
+
+| Library | Version | Purpose |
+|---------|---------|---------|
+| torch | 2.5.1+cu121 | Deep learning framework |
+| torchvision | 0.20.1+cu121 | Image transforms |
+| open_clip_torch | 3.3.0 | CLIP ViT-H-14 encoder |
+| transformers | 5.4.0 | Qwen2.5-VL, Qwen2.5 model loading |
+| faiss-cpu | 1.13.2 | Vector similarity search |
+| bitsandbytes | 0.49.2 | 4-bit model quantization |
+| openai | 2.30.0 | GPT-4o API |
+| google-generativeai | 0.8.6 | Gemini 2.5 Flash API |
+| gradio | 6.10.0 | Interactive demo UI |
+| matplotlib | 3.10.8 | Visualization |
+| seaborn | 0.13.2 | Statistical plots |
+| scikit-learn | 1.8.0 | PCA, metrics |
+| Pillow | 12.1.1 | Image processing |
+| numpy | 2.4.3 | Numerical computing |
+| pandas | 3.0.2 | Data manipulation |
+
+Full list with versions in `requirements.txt`.
 
 ## Three Approaches
 
 ### Approach 1: CLIP Embedding Fusion (Baseline)
-Encode the reference image and modification text separately using CLIP (ViT-H-14). Combine both embeddings via fusion strategies (weighted average, arithmetic addition, element-wise product, concat+PCA) into a single query vector. Retrieve nearest neighbors from a FAISS index.
+Encode the reference image and modification text separately using CLIP (ViT-H-14, 1024-dim). Combine both embeddings via weighted averaging (alpha * image + (1-alpha) * text). Retrieve nearest neighbors from a FAISS index. Also evaluated: arithmetic addition, element-wise product, concat+PCA, and three learned fusion models (linear, MLP, gated).
 
 ### Approach 2: VLM Reranking
-Retrieve top-K candidates using Approach 1, then present each candidate alongside the reference image and modification text to a Vision-Language Model (Qwen2.5-VL-3B). The VLM scores each candidate's relevance on a 1-5 scale.
+Retrieve top-K candidates using Approach 1, then present each candidate alongside the reference image and modification text to a VLM. The VLM scores each candidate's relevance on a 1-5 scale. Tested with Qwen2.5-VL-3B (local, 4-bit), Gemini 2.5 Flash (API), and GPT-4o (API).
 
 ### Approach 3: Textual Inversion (CIReVL-style)
-Use a VLM to generate a detailed textual description of the reference image, then use an LLM to apply the user's modification to that description. Retrieve products using the modified text query against CLIP embeddings. This decomposes the problem into perception -> modification -> retrieval.
+Use a VLM to caption the reference image, an LLM to apply the modification to the caption, then encode the modified text with CLIP for retrieval. Tested with Qwen2.5-VL-3B + Qwen2.5-3B (local), Gemini 2.5 Flash (API), and GPT-4o (API).
 
-## Setup
+## Setup & Reproduction
 
 ### 1. Create Environment
 
 ```bash
 python -m venv venv
-venv\Scripts\activate     # Windows
-source venv/bin/activate  # Linux/Mac
+venv\Scripts\activate           # Windows
+source venv/bin/activate        # Linux/Mac
 
-# Install PyTorch with CUDA first
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
-
-# Install remaining dependencies
 pip install -r requirements.txt
 ```
 
 ### 2. Download Fashion-IQ Dataset
 
-**Annotations:**
 ```bash
-mkdir -p data/fashion_iq/annotations
-cd data/fashion_iq/annotations
+# Annotations
+mkdir -p data/fashion_iq/annotations && cd data/fashion_iq/annotations
 git clone https://github.com/XiaoxiaoGuo/fashion-iq.git temp_fiq
-cp temp_fiq/captions/cap.*.json .
-cp temp_fiq/image_splits/split.*.json .
-rm -rf temp_fiq
-cd ../../..
-```
+cp temp_fiq/captions/cap.*.json . && cp temp_fiq/image_splits/split.*.json .
+rm -rf temp_fiq && cd ../../..
 
-**Images** (two methods):
-```bash
-# Method 1: Download from Amazon URLs (~42K images)
+# Images
 python scripts/download_images.py --output_dir data/fashion_iq/images --workers 16
-
-# Method 2: Supplement with HuggingFace val split (ensures 100% val coverage)
-python -c "
-from datasets import load_dataset
-from pathlib import Path
-from tqdm import tqdm
-ds = load_dataset('royokong/fashioniq_val_imgs', split='val')
-save_dir = Path('data/fashion_iq/images')
-save_dir.mkdir(parents=True, exist_ok=True)
-for row in tqdm(ds, desc='Saving'):
-    path = save_dir / f'{row[\"id\"]}.jpg'
-    if not path.exists():
-        row['img'].save(path, 'JPEG')
-"
 ```
 
-### 3. Set Up API Keys (Optional)
+### 3. API Keys (for frontier model experiments)
 
-For GPT-4o experiments:
 ```bash
-export OPENAI_API_KEY=sk-your-key-here   # Linux/Mac
-set OPENAI_API_KEY=sk-your-key-here      # Windows
+# Windows PowerShell
+$env:OPENAI_API_KEY="sk-your-key"
+$env:GEMINI_API_KEY="your-key"
+
+# Linux/Mac
+export OPENAI_API_KEY=sk-your-key
+export GEMINI_API_KEY=your-key
 ```
 
-## Running Experiments
+### 4. Run Experiments
 
 ```bash
-# Step 1: Build FAISS index (~25 min on GPU)
-python scripts/build_index.py --config configs/approach1_fusion.yaml \
-    --data_dir data/fashion_iq --output_dir results/index
+# Build FAISS index (~25 min)
+python scripts/build_index.py --data_dir data/fashion_iq --output_dir results/index
 
-# Step 2: Approach 1 - Embedding Fusion (~5 min)
-python scripts/run_approach1.py --config configs/approach1_fusion.yaml \
-    --data_dir data/fashion_iq --index_path results/index/fashion_iq_clip \
-    --output_dir results/approach1
+# Approach 1: Embedding Fusion (~5 min, full val set)
+python scripts/run_approach1.py --data_dir data/fashion_iq --index_path results/index/fashion_iq_clip --output_dir results/approach1
 
-# Step 3: Approach 2 - VLM Reranking (~7 hours for 100 queries)
-python scripts/run_approach2.py --config configs/approach2_rerank.yaml \
-    --data_dir data/fashion_iq --index_path results/index/fashion_iq_clip \
-    --output_dir results/approach2 --reranker qwen \
-    --best_config results/approach1/best_config.json \
-    --max_queries 100 --rerank_top_k 20
+# Approach 2: VLM Reranking (local: ~9h, API: ~3h)
+python scripts/run_approach2.py --reranker qwen --max_queries 100 --rerank_top_k 20
+python scripts/run_approach2_api_only.py --reranker gpt4o --max_queries 100 --rerank_top_k 20
 
-# Step 4: Approach 3 - Textual Inversion (~3 hours for 50 queries)
-python scripts/run_approach3.py --config configs/approach3_textinv.yaml \
-    --data_dir data/fashion_iq --index_path results/index/fashion_iq_clip \
-    --output_dir results/approach3 --captioner qwen --modifier qwen \
-    --max_queries 50
+# Approach 3: Textual Inversion (local: ~6h, API: ~30min)
+python scripts/run_approach3.py --captioner gpt4o --modifier gpt4o --max_queries 50
 
-# Step 5: Generate evaluation charts & tables
+# Learned Fusion (feedback experiment, ~35min)
+python scripts/run_learned_fusion.py --output_dir results/approach1b
+
+# Evaluation & Figures
 python scripts/evaluate.py --results_dir results --output_dir results
+python scripts/generate_paper_figures.py
 
-# Step 6: Launch interactive demo
-python demo/app.py --light   # Approach 1 only (fast, low VRAM)
-python demo/app.py           # All approaches
+# Interactive Demo
+python demo/app.py --light
 ```
 
-## Hardware Requirements
-
-All local VLM/LLM models use 4-bit quantization (bitsandbytes NF4), enabling them to run on consumer GPUs.
+## Hardware
 
 | Component | VRAM | Notes |
 |-----------|------|-------|
 | CLIP ViT-H-14 | ~2GB | Embedding encoder |
-| Qwen2.5-VL-3B (4-bit) | ~2GB | VLM for reranking/captioning |
-| Qwen2.5-3B (4-bit) | ~2GB | LLM for text modification |
+| Qwen2.5-VL-3B (4-bit) | ~2GB | Local VLM for reranking/captioning |
+| Qwen2.5-3B (4-bit) | ~2GB | Local LLM for text modification |
 
 Tested on: NVIDIA RTX 4060 (8GB VRAM), 16GB RAM, Windows 11.
-
-## Evaluation Metrics
-
-- **Recall@K** (K=10, 50): Is the target in the top-K results?
-- **NDCG@50**: Normalized Discounted Cumulative Gain
-- **MRR**: Mean Reciprocal Rank
-- **Per-category breakdown**: dress, shirt, toptee
-- **Latency**: Wall-clock time per query
-- **Bootstrap confidence intervals** (95%)
 
 ## Key References
 
 - Wu et al., "Fashion IQ: A New Dataset Towards Retrieving Images by Relative Natural Language Feedback." *CVPR*, 2021.
 - Karthik et al., "Vision-by-Language for Training-Free Compositional Image Retrieval" (CIReVL), *ICLR*, 2024.
-- Liu et al., "DeepFashion: Powering Robust Clothes Recognition and Retrieval with Rich Annotations." *CVPR*, 2016.
+- Saito et al., "Pic2Word: Mapping Pictures to Words for Zero-shot Composed Image Retrieval." *CVPR*, 2023.
+- Baldrati et al., "Zero-Shot Composed Image Retrieval with Textual Inversion" (SEARLE), *ICCV*, 2023.
+- Baldrati et al., "Effective Conditioned and Composed Image Retrieval Combining CLIP-based Features" (CLIP4CIR), *CVPR*, 2022.
