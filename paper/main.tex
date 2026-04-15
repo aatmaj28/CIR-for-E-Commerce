@@ -330,6 +330,9 @@ Due to the computational cost of per-query VLM inference, different approaches a
 
 We acknowledge that the different evaluation subset sizes limit the statistical comparability across approaches. However, the trends are consistent and the subset sizes are sufficient to reveal clear performance patterns.
 
+\paragraph{Interactive Demo.}
+We additionally built a Gradio-based web application that allows users to interactively test all three approaches side by side. Users upload a reference product image, type a natural language modification query, and compare top-6 retrieved results from each approach in real time. Approaches~2 and~3 are supported via Gemini or GPT-4o APIs, requiring no local GPU beyond what is needed for CLIP encoding. The demo and full source code are available at \url{https://github.com/aatmaj28/Composed-Image-Retrieval-for-E-Commerce}.
+
 % ===========================================================================
 \section{Results}
 \label{sec:results}
