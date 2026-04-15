@@ -374,34 +374,27 @@ This is approximately 6{,}000--22{,}000$\times$ faster than VLM reranking, depen
 Even with GPT-4o---the most capable model tested---textual inversion achieves only Recall@10 = 0.213, substantially below the simple CLIP fusion baseline of 0.276.
 This reveals a fundamental information bottleneck in the caption-then-retrieve paradigm, which we analyze further in Section~\ref{sec:textinv_analysis}.
 
-\subsection{Fusion Weight Analysis}
-\label{sec:alpha}
+\subsection{Fusion Analysis}
+\label{sec:fusion_analysis}
 
-Figure~\ref{fig:alpha_sweep} shows the effect of the fusion weight $\alpha$ on average Recall@10 across all categories.
-The optimal weight is $\alpha = 0.3$, indicating that the modification text should dominate the fused query (70\% text, 30\% image).
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.85\linewidth]{../results/paper_figures/fig1_alpha_sweep.png}
-\caption{Effect of fusion weight $\alpha$ on average Recall@10. The optimal weight ($\alpha = 0.3$) allocates 70\% weight to the text modification and only 30\% to the reference image, indicating that text carries more retrieval signal in the CIR setting. Performance degrades sharply for $\alpha > 0.5$.}
-\label{fig:alpha_sweep}
-\end{figure}
-
-Specific values across the sweep are:
+Figure~\ref{fig:alpha_sweep} shows the effect of the fusion weight $\alpha$ on average Recall@10.
+The optimal weight is $\alpha = 0.3$ (70\% text, 30\% image), with performance values of
 $\alpha = 0.1 \rightarrow 0.219$,
 $\alpha = 0.2 \rightarrow 0.272$,
 $\alpha = 0.3 \rightarrow 0.276$ (best),
 $\alpha = 0.5 \rightarrow 0.194$,
 $\alpha = 0.9 \rightarrow 0.071$.
-Performance degrades sharply when the image embedding dominates ($\alpha > 0.5$), confirming that in Fashion-IQ, the modification text provides the primary retrieval signal.
-This is intuitive: the text modification describes the \emph{desired target}, while the reference image anchors the search to a particular style or category.
-When the image embedding dominates, the system retrieves items visually similar to the reference but ignoring the textual instructions.
+Performance degrades sharply when the image embedding dominates ($\alpha > 0.5$), confirming that in Fashion-IQ the modification text provides the primary retrieval signal---it describes the \emph{desired target}, while the reference image anchors the search to a particular style or category.
 
-\subsection{Fusion Strategy Comparison}
-\label{sec:fusion_strategies}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig1_alpha_sweep.png}
+\caption{Effect of fusion weight $\alpha$ on average Recall@10. The optimal weight ($\alpha = 0.3$) allocates 70\% weight to the text modification and only 30\% to the reference image. Performance degrades sharply for $\alpha > 0.5$.}
+\label{fig:alpha_sweep}
+\end{figure}
 
-Table~\ref{tab:fusion_strategies} compares the four fusion strategies evaluated in Approach~1.
-Only weighted averaging produces meaningful retrieval results.
+Table~\ref{tab:fusion_strategies} compares the four fusion strategies.
+Only weighted averaging produces meaningful results; arithmetic addition achieves 0.194 (equivalent to $\alpha = 0.5$), while element-wise product and concatenation with PCA both fail catastrophically (Recall@10 $\approx$ 0.0) because they destroy the directional structure of CLIP embeddings that encodes semantic similarity.
 
 \begin{table}[t]
 \centering
@@ -420,20 +413,17 @@ Concatenation + PCA & 0.000 \\
 \end{tabular}
 \end{table}
 
-Arithmetic addition achieves 0.194---roughly equivalent to weighted averaging at $\alpha = 0.5$---because it equally weights both modalities without the ability to tune the balance.
-Element-wise product and concatenation with PCA both fail catastrophically (Recall@10 $\approx$ 0.0).
-This is because CLIP embeddings encode semantic information \emph{directionally}: the angle between embedding vectors determines similarity.
-Element-wise product destroys this directional structure by zeroing out dimensions where either embedding has low activation, while PCA on concatenated vectors projects into a space that does not preserve the original cosine similarity relationships.
-These results highlight that operations on CLIP embeddings must respect the geometry of the learned embedding space.
-
 \subsection{VLM Reranking Analysis}
 \label{sec:reranking}
 
-Table~\ref{tab:reranking} shows the improvement in Recall@10 provided by VLM reranking over the CLIP fusion baseline, broken down by category and model.
+Table~\ref{tab:reranking} shows the improvement in Recall@10 provided by VLM reranking over the CLIP fusion baseline.
+The improvement is strikingly category-dependent: \textit{toptee} benefits substantially (+4pp to +10pp), while \textit{dress} shows marginal gains (+0pp to +2pp) and \textit{shirt} shows essentially no change.
+We hypothesize this reflects the wider visual diversity in tops and t-shirts (graphic prints, varied necklines, sleeve styles), creating a candidate pool where fine-grained VLM reasoning adds value over embedding similarity.
+Among models, Gemini 2.5 Flash achieves the best results, particularly on \textit{toptee} (0.430).
 
 \begin{table}[t]
 \centering
-\caption{Reranking improvement ($\Delta$ Recall@10) over the CLIP fusion baseline, by category and model. Reranking operates on the top-20 candidates from Approach~1. The \textit{toptee} category benefits most from reranking across all models.}
+\caption{Reranking improvement ($\Delta$ Recall@10) over the CLIP fusion baseline, by category and model. The \textit{toptee} category benefits most from reranking across all models.}
 \label{tab:reranking}
 \vspace{0.5em}
 \begin{tabular}{lccc}
@@ -447,50 +437,30 @@ GPT-4o & +0.02 & $-$0.01 & +0.08 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.85\linewidth]{../results/paper_figures/fig3_reranking_improvement.png}
-\caption{Reranking improvement over the CLIP fusion baseline by category. The \textit{toptee} category shows the largest gains (up to +10pp with Gemini), while \textit{dress} and \textit{shirt} show minimal or no improvement.}
-\label{fig:reranking}
-\end{figure}
-
-The reranking improvement is strikingly category-dependent.
-The \textit{toptee} category benefits substantially from reranking across all models (+4pp to +10pp), while \textit{dress} shows marginal improvement (+0pp to +2pp) and \textit{shirt} shows essentially no change (and even a slight degradation with GPT-4o).
-
-We hypothesize that this pattern reflects the visual diversity within each category.
-Tops and t-shirts exhibit wide variety in graphics, prints, neckline styles, sleeve lengths, and cuts, creating a candidate pool where fine-grained visual reasoning can distinguish between similar items.
-Dresses and shirts, while certainly diverse, may have more standardized structures where CLIP's embedding similarity already captures the relevant distinctions.
-
-Among reranking models, Gemini 2.5 Flash achieves the best results, particularly on \textit{toptee} (0.430 vs.\ GPT-4o's 0.410 and Qwen's 0.370).
-This suggests that Gemini's visual reasoning capabilities are particularly well-suited to fine-grained fashion attribute comparison, though the differences between frontier API models are modest.
-
 \subsection{Textual Inversion Analysis}
 \label{sec:textinv_analysis}
 
+Figure~\ref{fig:textinv} shows textual inversion performance across models.
+A surprising finding emerges: the ranking of models by textual inversion performance does not match their ranking by general capability.
+GPT-4o achieves the best results (Avg R@10 = 0.213), the local Qwen2.5-VL-3B achieves second place (0.147), and Gemini 2.5 Flash---despite being a highly capable frontier model---achieves the worst performance (0.113).
+
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.85\linewidth]{../results/paper_figures/fig4_textual_inversion.png}
-\caption{Textual inversion performance across models and categories. All configurations underperform the CLIP fusion baseline (dashed line). GPT-4o achieves the best results, while Gemini---despite being a more capable model for many tasks---produces the worst retrieval performance.}
+\includegraphics[width=\linewidth]{fig4_textual_inversion.png}
+\caption{Textual inversion performance across models and categories. All configurations underperform the CLIP fusion baseline (dashed line). GPT-4o achieves the best results, while Gemini produces the worst retrieval performance due to verbose captions that are poorly aligned with CLIP's text encoder.}
 \label{fig:textinv}
 \end{figure}
 
-Figure~\ref{fig:textinv} shows textual inversion performance across models.
-A surprising finding emerges: \textbf{the ranking of models by textual inversion performance does not match their ranking by general capability.}
-GPT-4o achieves the best textual inversion results (Avg R@10 = 0.213), the local Qwen2.5-VL-3B achieves second place (0.147), and Gemini 2.5 Flash---despite being a highly capable frontier model---achieves the worst performance (0.113).
-
-We attribute this to differences in generation style.
-Gemini 2.5 Flash tends to produce highly detailed, verbose captions with rich descriptions of texture, draping, stitching, and other fine-grained attributes.
-While these captions are arguably more accurate as image descriptions, they are poorly aligned with CLIP's text encoder, which was trained on short, concise alt-text descriptions typical of web-crawled image-text pairs.
-CLIP's text encoder has limited capacity to process long, detailed descriptions, and the additional specificity introduces noise rather than signal for embedding-based retrieval.
-
-GPT-4o's captions tend to be more concise and structured, producing text that better matches the distribution CLIP was trained on.
-This finding underscores a critical insight: \textbf{in the textual inversion pipeline, the bottleneck is not caption quality but model-retriever alignment}---the compatibility between the generated text style and the retrieval model's expected input distribution.
+We attribute this to differences in generation style: Gemini produces verbose, detailed captions that are poorly aligned with CLIP's text encoder (trained on short web alt-text), while GPT-4o's more concise outputs better match CLIP's expected input distribution.
+This underscores that in the textual inversion pipeline, the bottleneck is not caption quality but \textbf{model-retriever alignment}---the compatibility between generated text style and the retrieval model's training distribution.
 
 \subsection{Learned Fusion Results}
 \label{sec:learned_fusion_results}
 
 Table~\ref{tab:learned_fusion} presents results from our learned fusion experiment (Approach~1b).
 All three learned architectures fail to match the simple weighted-average baseline.
+The gated fusion network performs best among learned approaches (0.231) due to its structural similarity to weighted averaging, but still underperforms by 4.5pp.
+The linear projection (0.177) and MLP (0.141) perform progressively worse, suggesting that more complex architectures overfit more severely given Fashion-IQ's limited training data ($\sim$18K queries per category).
 
 \begin{table}[t]
 \centering
@@ -509,17 +479,6 @@ MLP Fusion (learned) & 0.141 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-The gated fusion network performs best among the learned approaches (0.231), likely because its architecture (Equation~8) is structurally similar to the weighted-average baseline---it learns per-dimension weights rather than a single scalar $\alpha$.
-However, it still underperforms the baseline by 4.5 percentage points.
-The linear projection (0.177) and MLP (0.141) perform progressively worse, suggesting that more complex architectures overfit more severely.
-
-We identify three likely causes for this negative result:
-\begin{enumerate}
-    \item \textbf{Limited training data.} Fashion-IQ's training set contains approximately 18{,}000 queries per category---a relatively small dataset for learning embedding transformations in a 1024-dimensional space.
-    \item \textbf{Overfitting.} The more complex architectures (MLP, linear) have more parameters and show signs of overfitting to the training distribution, as evidenced by the inverse relationship between model complexity and validation performance.
-    \item \textbf{Near-optimal baseline.} CLIP's embedding space may already encode semantic relationships such that the simple weighted average is close to optimal for the CIR task. The geometric structure of the space makes linear interpolation an inherently strong inductive bias that learned approaches struggle to improve upon.
-\end{enumerate}
 
 \subsection{Comparison with Published Methods}
 \label{sec:published}
@@ -549,23 +508,21 @@ Ours: TextInv (GPT-4o) & Zero-shot & 21.33 \\
 \end{tabular}
 \end{table}
 
-Our VLM reranking approach with Gemini 2.5 Flash achieves an average Recall@10 of 33.00, which \textbf{exceeds all published zero-shot methods} on Fashion-IQ.
-This is a notable result, as our approach does not require any task-specific training or adaptation---it simply uses a pretrained CLIP model for candidate generation and a pretrained VLM for reranking.
-The gap to the supervised state-of-the-art (CLIP4CIR at 38.40) suggests that further gains are possible with task-specific training, but our zero-shot approach already closes a significant portion of this gap.
-
-Our embedding fusion approach (27.65) is competitive with CIReVL (28.55), which is notable given that CIReVL uses a specialized pipeline with task-specific prompt engineering, while our approach uses a single-line weighted average.
-Our textual inversion approach with GPT-4o (21.33) underperforms even the simplest published zero-shot methods, further confirming the limitations of the caption-then-retrieve paradigm.
-
-\textbf{Important caveat:} Published methods typically use CLIP ViT-L/14 (768-dim) or ViT-B/32 (512-dim) backbones, while we use ViT-H-14 (1024-dim).
-The stronger backbone provides an advantage for our embedding fusion approach and a higher-quality candidate pool for reranking.
-Direct numerical comparison should be interpreted with this difference in mind.
+Our VLM reranking with Gemini 2.5 Flash \textbf{exceeds all published zero-shot methods} on Fashion-IQ (33.00 vs.\ CIReVL's 28.55).
+Our embedding fusion (27.65) is competitive with CIReVL despite using only a simple weighted average.
+The gap to supervised CLIP4CIR (38.40) suggests further gains are possible with task-specific training.
+Note that published methods use CLIP ViT-L/14 or ViT-B/32, while we use the larger ViT-H-14, so direct comparison should be interpreted with this difference in mind.
 
 \subsection{Latency Analysis}
 \label{sec:latency}
 
+Table~\ref{tab:latency} and Figure~\ref{fig:pareto} show latency spanning four orders of magnitude.
+Embedding fusion completes in under a second; API-based reranking takes $\sim$3{,}000\,s per 100 queries; local reranking exceeds 11{,}000\,s.
+Textual inversion occupies no useful Pareto position: it is both slower and less accurate than embedding fusion.
+
 \begin{table}[t]
 \centering
-\caption{Average per-query latency across all configurations, ordered from fastest to slowest. Latency spans four orders of magnitude, from sub-second embedding fusion to multi-hour local VLM reranking.}
+\caption{Average per-query latency across all configurations. Latency spans four orders of magnitude, from sub-second embedding fusion to multi-hour local VLM reranking.}
 \label{tab:latency}
 \vspace{0.5em}
 \begin{tabular}{lrc}
@@ -585,150 +542,46 @@ Direct numerical comparison should be interpreted with this difference in mind.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.85\linewidth]{../results/paper_figures/fig5_latency_vs_accuracy.png}
+\includegraphics[width=\linewidth]{fig5_latency_vs_accuracy.png}
 \caption{Accuracy vs.\ latency (log scale) across all seven configurations. Embedding fusion dominates the Pareto frontier for practical applications. VLM reranking provides the highest accuracy but at 4 orders of magnitude higher latency.}
 \label{fig:pareto}
 \end{figure}
-
-Table~\ref{tab:latency} and Figure~\ref{fig:pareto} present the complete latency picture.
-The latency gap between approaches spans four orders of magnitude, from 0.5 seconds for embedding fusion to over 11{,}000 seconds ($\sim$3 hours per 100 queries) for local VLM reranking.
-
-Embedding fusion is the clear winner for any latency-sensitive application, completing queries in under a second with a single forward pass through CLIP's encoders and a FAISS index lookup.
-Among VLM-based approaches, API-based models (GPT-4o, Gemini) offer substantially faster inference than the local Qwen model for reranking, despite the network overhead, because the API models run on high-end server hardware with much higher throughput.
-
-For textual inversion, the latency ordering is GPT-4o (275\,s) $<$ Gemini (922\,s) $<$ Qwen (3{,}230\,s).
-Textual inversion requires only two VLM calls per query (caption + modify) compared to reranking's 20 calls, making it faster despite the per-call overhead being similar.
-However, since textual inversion also produces worse accuracy than embedding fusion, it occupies no useful position on the Pareto frontier.
-
-\subsection{Cross-Approach Comparison}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.85\linewidth]{../results/paper_figures/fig2_approach_comparison.png}
-\caption{Recall@10 across all seven configurations grouped by category. VLM reranking consistently outperforms fusion, which consistently outperforms textual inversion. Category-dependent effects are visible: \textit{toptee} shows the widest spread between approaches.}
-\label{fig:comparison}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.85\linewidth]{../results/paper_figures/fig7_heatmap.png}
-\caption{Heatmap of Recall@10 across all approach-model combinations and categories. Darker colors indicate higher recall. The reranking row shows consistently strong performance, while textual inversion with Gemini (bottom-left region) is the weakest configuration.}
-\label{fig:heatmap}
-\end{figure}
-
-Figures~\ref{fig:comparison} and~\ref{fig:heatmap} provide visual summaries of performance across all configurations and categories.
-The grouped bar chart (Figure~\ref{fig:comparison}) reveals a consistent ordering across categories: VLM reranking $>$ embedding fusion $>$ textual inversion.
-The heatmap (Figure~\ref{fig:heatmap}) highlights that the strongest individual result is Gemini reranking on \textit{toptee} (0.430) and the weakest is Gemini textual inversion on \textit{dress} (0.080).
-
-Notably, the spread between approaches varies substantially by category.
-For \textit{toptee}, the gap between the best (Gemini reranking, 0.430) and worst (Gemini TextInv, 0.120) is 31 percentage points.
-For \textit{shirt}, this gap narrows to 20 percentage points (Gemini/Qwen reranking at 0.320 vs.\ Qwen TextInv at 0.120).
-This suggests that the relative value of more sophisticated approaches is itself category-dependent.
 
 % ===========================================================================
 \section{Discussion}
 \label{sec:discussion}
 
 \paragraph{The Accuracy-Latency Pareto Frontier.}
-Our results reveal a stark trade-off between accuracy and computational cost.
-CLIP embedding fusion dominates the Pareto frontier for any application with latency constraints below approximately 100 seconds per query---which includes virtually all interactive search scenarios.
-VLM reranking offers a meaningful accuracy improvement (+5.4pp average Recall@10) but at a cost of 6{,}000--23{,}000$\times$ more computation.
-This makes reranking viable only for batch processing scenarios (e.g., offline catalog enrichment) or high-value queries where accuracy improvements translate directly to revenue (e.g., premium product recommendations).
+CLIP embedding fusion dominates the Pareto frontier for any application with latency constraints below $\sim$100\,s per query, which includes virtually all interactive search scenarios.
+VLM reranking offers +5.4pp average Recall@10 at 6{,}000--23{,}000$\times$ more computation, making it viable only for batch processing or high-value queries.
 
 \paragraph{Why Textual Inversion Fails.}
-The consistent failure of textual inversion across all model configurations points to a fundamental architectural limitation rather than a model capability issue.
-The caption-then-retrieve pipeline introduces two compounding information bottlenecks:
-\begin{enumerate}
-    \item \textbf{Image-to-text conversion loss.} No caption can fully capture the visual information in an image. Fine-grained attributes like exact color shade, fabric texture, fit, and proportions are either omitted or described imprecisely. This is particularly acute for fashion, where subtle visual differences (e.g., the exact drape of a fabric) can be the distinguishing feature between products.
-    \item \textbf{Text-retriever misalignment.} CLIP's text encoder was trained on short, web-crawled alt-text descriptions, not on the detailed, structured captions that VLMs produce. The generated captions exist in a different region of text space than CLIP's training distribution, leading to suboptimal embeddings even when the captions are accurate.
-\end{enumerate}
-This double lossy conversion---image $\rightarrow$ text $\rightarrow$ modified text $\rightarrow$ CLIP embedding---consistently loses more information than direct image embedding fusion, which preserves the original visual information in CLIP's learned representation.
+The caption-then-retrieve pipeline introduces two compounding information bottlenecks: image-to-text conversion loss (no caption fully captures visual information, especially fine-grained fashion attributes) and text-retriever misalignment (VLM-generated captions differ from the short web alt-text CLIP was trained on).
+This double lossy conversion consistently loses more information than direct embedding fusion.
 
 \paragraph{Model-Retriever Alignment Matters More Than Model Capability.}
-Our results challenge the common assumption that ``bigger model = better performance.''
-For VLM reranking, this assumption holds approximately (Gemini $>$ GPT-4o $>$ Qwen), because the reranker operates independently of the retrieval model.
-But for textual inversion, task alignment dominates: GPT-4o's more concise outputs align better with CLIP's text encoder than Gemini's verbose descriptions, despite Gemini being arguably more capable at visual understanding.
-This suggests that system designers should prioritize model-retriever compatibility over raw model capability when building retrieval pipelines.
+For VLM reranking, bigger models perform better (Gemini $>$ GPT-4o $>$ Qwen) since the reranker operates independently of the retrieval model.
+For textual inversion, however, GPT-4o outperforms Gemini because its concise outputs better match CLIP's expected text distribution, demonstrating that model-retriever compatibility matters more than raw capability.
 
 \paragraph{Category-Dependent Effects.}
-The \textit{toptee} category consistently benefits more from VLM reranking (+4pp to +10pp) than \textit{dress} (+0pp to +2pp) or \textit{shirt} ($-$1pp to +0pp).
-We hypothesize three contributing factors:
-(1)~Tops and t-shirts exhibit wider visual diversity (graphic prints, varied necklines, sleeve styles, crop lengths) that create more ambiguity in CLIP embedding space;
-(2)~The modification texts for \textit{toptee} may involve more visually salient changes that VLMs can easily assess;
-(3)~The CLIP embedding space may be less well-calibrated for the \textit{toptee} category, leaving more room for reranking improvement.
-
-\paragraph{Why Learned Fusion Failed.}
-The failure of learned fusion approaches (Section~\ref{sec:learned_fusion_results}) has important implications.
-It suggests that CLIP's embedding space already encodes the relevant relationships between image and text embeddings in a way that simple linear interpolation can exploit effectively.
-The learned approaches fail not because the problem is unsolvable but because the inductive bias of the weighted average (interpolation in embedding space) is already well-suited to the task, and the limited training data cannot provide sufficient signal to learn a better strategy.
-This finding is consistent with the broader observation that pretrained representations from large-scale models often require only simple adaptation strategies.
+The \textit{toptee} category consistently benefits more from VLM reranking (+4pp to +10pp) than \textit{dress} (+0pp to +2pp) or \textit{shirt} ($-$1pp to +0pp), likely because tops exhibit wider visual diversity that creates more ambiguity in CLIP embedding space and leaves more room for fine-grained VLM reasoning to add value.
 
 \paragraph{Implications for Production Systems.}
-For real-time e-commerce search, our results strongly recommend the embedding fusion approach: it achieves competitive accuracy at sub-second latency and requires no additional model deployment beyond CLIP.
-For batch or asynchronous use cases (e.g., ``find similar products'' features, email recommendations, catalog curation), VLM reranking with a frontier API model offers meaningful accuracy gains at manageable cost.
-Textual inversion should be avoided entirely for retrieval tasks, as it is dominated on both accuracy and latency by embedding fusion.
+For real-time e-commerce search, embedding fusion is strongly recommended: competitive accuracy at sub-second latency with no additional model deployment beyond CLIP.
+For batch use cases (catalog curation, email recommendations), VLM reranking with a frontier API offers meaningful accuracy gains.
+Textual inversion should be avoided entirely, as it is dominated on both accuracy and latency.
 
 % ===========================================================================
 \section{Limitations}
 \label{sec:limitations}
 
-Our study has several limitations that should be considered when interpreting the results.
-
-\textbf{Evaluation subset sizes.}
-Approaches~2 and~3 were evaluated on subsets of 100 and 50 queries per category, respectively, rather than the full validation set.
-While these subsets are sufficient to reveal clear performance trends, the point estimates have wider confidence intervals than Approach~1's full-dataset evaluation.
-The different subset sizes also limit the statistical rigor of direct numerical comparisons between approaches.
-
-\textbf{No fine-tuning.}
-All models in our study are used in their pretrained form without any task-specific fine-tuning.
-This is a deliberate design choice---we aim to evaluate what is achievable ``out of the box''---but it means our results represent a lower bound on what each approach could achieve with domain-specific adaptation.
-In particular, fine-tuning CLIP on Fashion-IQ training data or using specialized prompts tuned for each category could improve results across all approaches.
-
-\textbf{Fashion domain only.}
-Our evaluation is limited to the fashion domain (specifically, the three garment categories in Fashion-IQ).
-The relative strengths of each approach may differ in other product categories (e.g., electronics, furniture, food) where visual attributes and modification patterns differ substantially.
-
-\textbf{Incomplete catalog coverage.}
-Our FAISS index covers 57\% of the full Fashion-IQ catalog due to expired Amazon product URLs.
-While we achieve 100\% coverage on validation query images (both reference and target), the reduced catalog means that some distractor images that would appear in a full evaluation are absent.
-This could affect absolute Recall@K values, though the relative ordering of approaches is unlikely to change.
-
-\textbf{CLIP backbone differences.}
-Published methods in Table~\ref{tab:published} typically use CLIP ViT-L/14 or ViT-B/32, while we use the larger ViT-H-14.
-This makes direct numerical comparison imperfect, as the stronger backbone provides advantages for all of our approaches.
-However, the qualitative conclusions---particularly the relative ordering of paradigms---are likely backbone-independent.
+Limitations include: evaluation subsets for Approaches~2--3 (100/50 queries per category vs.\ full val set), no fine-tuning (results are lower bounds), fashion-only evaluation, 57\% catalog coverage due to expired URLs, and CLIP backbone differences vs.\ published methods (ViT-H-14 vs.\ ViT-L/14).
 
 % ===========================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 
-We presented a systematic empirical comparison of three VLM-based architectures for composed image retrieval in fashion e-commerce: embedding fusion, VLM reranking, and textual inversion.
-Evaluating seven model configurations on the Fashion-IQ benchmark, we identify five key findings:
-
-\begin{enumerate}
-    \item \textbf{Simple fusion wins on efficiency.}
-    Weighted-average CLIP embedding fusion ($\alpha = 0.3$) provides the best accuracy-to-latency trade-off, achieving Recall@10 = 0.276 at 0.5 seconds per query.
-    This approach requires only a pretrained CLIP model and a FAISS index, making it immediately deployable for real-time e-commerce search.
-
-    \item \textbf{VLM reranking provides targeted, category-dependent gains.}
-    Frontier VLMs (Gemini 2.5 Flash) improve retrieval by up to 10 percentage points on specific categories (\textit{toptee}), achieving an overall Recall@10 of 0.330 that exceeds all published zero-shot methods on Fashion-IQ.
-    However, these gains come at 10{,}000$\times$ the latency cost, limiting practical applicability to batch or high-value scenarios.
-
-    \item \textbf{Textual inversion is fundamentally limited.}
-    The caption-then-retrieve paradigm consistently underperforms direct embedding fusion, regardless of model quality.
-    The double information bottleneck---image-to-text conversion followed by text-to-embedding conversion---loses more information than direct embedding fusion preserves, making this paradigm unsuitable for composed retrieval.
-
-    \item \textbf{Better VLM does not imply better retrieval.}
-    Model-retriever alignment is more important than raw model capability.
-    For textual inversion, GPT-4o outperforms both Gemini and the local Qwen model because its generation style better matches CLIP's expected text distribution, not because it understands images better.
-
-    \item \textbf{Learned fusion does not help with limited data.}
-    Linear, MLP, and gated fusion networks trained with contrastive loss all fail to improve upon the simple weighted-average baseline, suggesting that CLIP's embedding space is already near-optimal for linear interpolation-based composition with the available training signal.
-\end{enumerate}
-
-Our results provide clear practical guidance: use embedding fusion for real-time search and VLM reranking for batch processing or high-stakes queries.
-Textual inversion should be avoided for retrieval tasks.
-Future work should explore fine-tuning CLIP specifically for CIR, multi-turn interactive refinement, and extending this analysis to product domains beyond fashion.
+We compared three VLM-based CIR architectures across seven model configurations on Fashion-IQ. Key findings: (1)~Simple weighted-average fusion ($\alpha\!=\!0.3$) achieves the best accuracy-to-latency ratio (R@10=0.276 at 0.5\,s). (2)~VLM reranking with Gemini achieves R@10=0.330, exceeding all published zero-shot methods, but at 10{,}000$\times$ latency. (3)~Textual inversion consistently underperforms fusion due to compounding information bottlenecks. (4)~Model-retriever alignment matters more than model capability for textual inversion. (5)~Learned fusion fails to beat simple averaging with limited training data. For production use: embedding fusion for real-time search, VLM reranking for batch processing. Future work should explore fine-tuning CLIP for CIR and multi-turn refinement.
 
 % ===========================================================================
 \begin{ack}
@@ -808,94 +661,5 @@ Hui Wu, Yupeng Gao, Xiaoxiao Guo, Ziad Al-Halah, Steven Rennie, Rogerio~Schmidt 
 \newblock In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 11307--11317, 2021.
 
 \end{thebibliography}
-
-% ===========================================================================
-\appendix
-
-\section{Additional Experimental Details}
-\label{app:details}
-
-\subsection{VLM Reranking Prompt}
-
-The following prompt template was used for VLM reranking (Approach~2):
-
-\begin{quote}
-\small
-\texttt{You are evaluating how well a candidate product image matches a search query. The search query consists of a reference image and a modification text describing desired changes.}
-
-\texttt{Reference image: [image]}\\
-\texttt{Modification text: ``\{modification\_text\}''}\\
-\texttt{Candidate image: [image]}
-
-\texttt{Rate how well the candidate matches the query on a scale of 1-5:}\\
-\texttt{1 = Not relevant at all}\\
-\texttt{2 = Slightly relevant}\\
-\texttt{3 = Moderately relevant}\\
-\texttt{4 = Very relevant}\\
-\texttt{5 = Perfectly matches the modification}
-
-\texttt{Respond with only the integer score.}
-\end{quote}
-
-\subsection{Textual Inversion Captioning Prompt}
-
-The following prompt template was used for the captioning stage of Approach~3:
-
-\begin{quote}
-\small
-\texttt{Describe this fashion item in detail. Include: garment type, color(s), pattern/print, material/fabric, length, fit/silhouette, neckline, sleeve type, and overall style. Be concise and factual.}
-\end{quote}
-
-\subsection{Textual Inversion Modification Prompt}
-
-The following prompt template was used for the modification stage of Approach~3:
-
-\begin{quote}
-\small
-\texttt{Original description: ``\{caption\}''}\\
-\texttt{Desired modifications: ``\{modification\_text\}''}
-
-\texttt{Produce a new description of the target item by applying the modifications to the original description. Keep all attributes that are not mentioned in the modifications unchanged. Output only the modified description.}
-\end{quote}
-
-\subsection{Recall@50 Results}
-
-For completeness, Table~\ref{tab:recall50} presents Recall@50 results across all configurations. The relative ordering of approaches is consistent with Recall@10 results.
-
-\begin{table}[h]
-\centering
-\caption{Recall@50 across all approaches and models. The relative ordering is consistent with Recall@10: reranking $>$ fusion $>$ textual inversion.}
-\label{tab:recall50}
-\vspace{0.5em}
-\begin{tabular}{llcccc}
-\toprule
-\textbf{Approach} & \textbf{Model} & \textbf{Dress} & \textbf{Shirt} & \textbf{Toptee} & \textbf{Avg} \\
-\midrule
-1. Embedding Fusion & CLIP ViT-H-14 & 0.403 & 0.508 & 0.563 & 0.491 \\
-\midrule
-\multirow{3}{*}{2. VLM Reranking} & Qwen2.5-VL-3B & 0.440 & 0.550 & 0.590 & 0.527 \\
- & Gemini 2.5 Flash & 0.470 & 0.550 & 0.640 & 0.553 \\
- & GPT-4o & 0.460 & 0.540 & 0.620 & 0.540 \\
-\midrule
-\multirow{3}{*}{3. Textual Inversion} & Qwen2.5-VL-3B & 0.300 & 0.280 & 0.360 & 0.313 \\
- & Gemini 2.5 Flash & 0.200 & 0.300 & 0.280 & 0.260 \\
- & GPT-4o & 0.380 & 0.400 & 0.420 & 0.400 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Hardware and Runtime Summary}
-
-All experiments were conducted on a single consumer-grade workstation:
-\begin{itemize}
-    \item \textbf{GPU}: NVIDIA GeForce RTX 4060, 8\,GB VRAM
-    \item \textbf{RAM}: 16\,GB DDR5
-    \item \textbf{Storage}: NVMe SSD (for FAISS index and image loading)
-    \item \textbf{OS}: Windows 11
-\end{itemize}
-
-The complete experimental pipeline (all approaches, all models, all categories) required approximately 200 GPU-hours of local computation plus API costs for Gemini and GPT-4o inference.
-CLIP embedding of the full catalog (35{,}747 images) took approximately 45 minutes.
-FAISS index construction was near-instantaneous for the flat index.
 
 \end{document}

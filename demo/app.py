@@ -162,7 +162,44 @@ def load_models() -> None:
         faiss_index = None
 
     if LIGHT_MODE:
-        logger.info("Light mode -- skipping Approach 2 & 3 model loading.")
+        logger.info("Light mode -- loading API-based models for Approach 2 & 3 ...")
+        # Use Gemini API (no GPU needed) for reranking and textual inversion
+        import os
+        gemini_key = os.environ.get("GEMINI_API_KEY")
+        openai_key = os.environ.get("OPENAI_API_KEY")
+
+        if gemini_key:
+            try:
+                from src.models.vlm_reranker import GeminiReranker
+                vlm_reranker = GeminiReranker(model_name="gemini-2.5-flash", api_key=gemini_key)
+                logger.info("Gemini reranker loaded (API-based).")
+            except Exception:
+                logger.exception("Failed to load Gemini reranker.")
+                vlm_reranker = None
+
+            try:
+                from src.models.vlm_captioner import GeminiCaptioner
+                from src.models.llm_modifier import GeminiModifier
+                _captioner = GeminiCaptioner(model_name="gemini-2.5-flash", api_key=gemini_key, mode="detailed")
+                _modifier = GeminiModifier(model_name="gemini-2.5-flash", api_key=gemini_key)
+                # Wrap in dict format expected by existing approach 3 code
+                textual_inv_captioner = {"api": True, "instance": _captioner}
+                textual_inv_modifier = {"api": True, "instance": _modifier}
+                logger.info("Gemini captioner + modifier loaded (API-based).")
+            except Exception:
+                logger.exception("Failed to load Gemini captioner/modifier.")
+                textual_inv_captioner = None
+                textual_inv_modifier = None
+        elif openai_key:
+            try:
+                from src.models.vlm_reranker import GPT4oReranker
+                vlm_reranker = GPT4oReranker(model_name="gpt-4o", api_key=openai_key)
+                logger.info("GPT-4o reranker loaded (API-based).")
+            except Exception:
+                logger.exception("Failed to load GPT-4o reranker.")
+                vlm_reranker = None
+        else:
+            logger.info("No GEMINI_API_KEY or OPENAI_API_KEY set -- Approach 2 & 3 unavailable.")
         return
 
     # ---- Approach 2: VLM reranker ----------------------------------------
@@ -388,6 +425,14 @@ def _generate_caption(ref_image: PIL.Image.Image) -> str:
     if textual_inv_captioner is None:
         return ""
 
+    # API-based captioner (Gemini/GPT-4o)
+    if textual_inv_captioner.get("api"):
+        try:
+            return textual_inv_captioner["instance"].caption(ref_image, CAPTION_PROMPT)
+        except Exception as e:
+            logger.warning("API caption failed: %s", e)
+            return ""
+
     model = textual_inv_captioner["model"]
     processor = textual_inv_captioner["processor"]
     max_tokens = textual_inv_captioner["max_new_tokens"]
@@ -421,6 +466,14 @@ def _merge_caption(caption: str, mod_text: str) -> str:
     """Use the modifier LLM to merge the caption with the modification."""
     if textual_inv_modifier is None:
         return ""
+
+    # API-based modifier (Gemini/GPT-4o)
+    if textual_inv_modifier.get("api"):
+        try:
+            return textual_inv_modifier["instance"].modify(caption, mod_text)
+        except Exception as e:
+            logger.warning("API modify failed: %s", e)
+            return ""
 
     model = textual_inv_modifier["model"]
     tokenizer = textual_inv_modifier["tokenizer"]
