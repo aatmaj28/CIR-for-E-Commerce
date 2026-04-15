@@ -211,6 +211,50 @@ python scripts/generate_paper_figures.py
 python demo/app.py --light
 ```
 
+## Interactive Demo (Gradio)
+
+The project includes a **Gradio web app** that lets you visually test all three retrieval approaches side by side. Upload a reference product image, type a modification (e.g., "make it red", "shorter sleeves"), and compare retrieved results across Embedding Fusion, VLM Reranking, and Textual Inversion.
+
+### Running the Demo
+
+**Approach 1 only (no API key needed):**
+```bash
+python demo/app.py --light
+```
+This loads only the CLIP embedding fusion approach. Fast, runs on CPU/GPU, no API key required.
+
+**All 3 approaches with Gemini API:**
+```bash
+# Windows PowerShell
+$env:GEMINI_API_KEY="your-gemini-api-key-here"
+python demo/app.py --light
+
+# Linux/Mac
+GEMINI_API_KEY=your-gemini-api-key-here python demo/app.py --light
+```
+
+**All 3 approaches with OpenAI API:**
+```bash
+# Windows PowerShell
+$env:OPENAI_API_KEY="your-openai-api-key-here"
+python demo/app.py --light
+
+# Linux/Mac
+OPENAI_API_KEY=your-openai-api-key-here python demo/app.py --light
+```
+
+Once running, open **http://127.0.0.1:7860** in your browser.
+
+| Approach | How It Works in the Demo | Requires |
+|----------|------------------------|----------|
+| **1. Embedding Fusion** | CLIP encodes image + text, fuses, searches FAISS (~1s) | Nothing (runs locally) |
+| **2. VLM Reranking** | Takes Approach 1 results, sends to Gemini/GPT-4o for scoring (~30-60s) | `GEMINI_API_KEY` or `OPENAI_API_KEY` |
+| **3. Textual Inversion** | Gemini/GPT-4o captions the image, modifies text, CLIP retrieves (~15-20s) | `GEMINI_API_KEY` or `OPENAI_API_KEY` |
+
+Get your API keys from:
+- **Gemini:** https://aistudio.google.com/apikey (free tier available)
+- **GPT-4o:** https://platform.openai.com/api-keys
+
 ## Hardware
 
 | Component | VRAM | Notes |
