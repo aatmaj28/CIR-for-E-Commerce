@@ -6,7 +6,24 @@
 
 A systematic comparison of three VLM-based retrieval architectures for composed image retrieval (CIR) in fashion e-commerce: embedding fusion, VLM reranking, and textual inversion.
 
+## Introduction & Motivation
+
+When shopping online, we often think: *"I want something like this shirt, but in red"* or *"similar to this dress but shorter."* Today's e-commerce search engines can handle text queries ("red shirt") or visual similarity ("find similar items"), but they can't combine the two — take a reference product image and apply a natural language modification to find the right match. This problem is known as **Composed Image Retrieval (CIR)**.
+
 > **Composed Image Retrieval (CIR):** Given a reference product image and a natural language modification (e.g., "make it red", "shorter sleeves"), retrieve the most relevant product from a catalog.
+
+CIR is hard because the system must simultaneously understand what the reference image looks like, what the user wants to change, and how to combine both signals to find the right product from tens of thousands of candidates.
+
+With the rise of Vision-Language Models (VLMs) like CLIP, GPT-4o, and Gemini, we now have models that can jointly reason about images and text. But there are fundamentally different ways to use these models for CIR — and it's unclear which architecture works best, and what the trade-offs are.
+
+**Our approach:** Rather than proposing a single new method, we designed this project as a **systematic comparison study**. We implemented three distinct retrieval architectures and tested each one with multiple models (local 3B-parameter models and frontier APIs) to answer:
+
+1. **Does combining image + text embeddings directly work?** (Approach 1: Embedding Fusion)
+2. **Can a VLM improve results by visually reasoning about candidates?** (Approach 2: VLM Reranking)
+3. **What if we convert the image to text first, then do text-only retrieval?** (Approach 3: Textual Inversion)
+4. **Can we learn a better fusion strategy from data?** (Feedback Experiment: Learned Fusion)
+
+We evaluated all approaches on the Fashion-IQ benchmark across three product categories (dress, shirt, toptee) using seven model configurations, generating a comprehensive picture of the accuracy-latency trade-offs in VLM-powered multimodal search.
 
 ## Results
 
